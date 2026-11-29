@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UNRL Playground</title>
+    <meta
+      name="description"
+      content="Try UNRL — TLD-routed name resolution for ENS, SNS, Base Names, and Unstoppable Domains."
+    />
+    <meta property="og:title" content="UNRL Playground" />
+    <meta
+      property="og:description"
+      content="Try UNRL — TLD-routed name resolution for ENS, SNS, Base Names, and Unstoppable Domains."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://maskarajr.github.io/unrl/" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="UNRL Playground" />
+    <meta
+      name="twitter:description"
+      content="Try UNRL — TLD-routed name resolution for ENS, SNS, Base Names, and Unstoppable Domains."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#query">Skip to lookup</a>
+    <div class="shell">
+      <header class="hero">
+        <p class="kicker">@maskarajr/unrl</p>
+        <h1>UNRL playground</h1>
+        <p class="lede">
+          One call. Name → address. TLD picks the module.
+          <a href="https://github.com/maskarajr/unrl">Source</a>
+          ·
+          <a href="https://www.npmjs.com/package/@maskarajr/unrl">npm</a>
+        </p>
+      </header>
+
+      <main>
+        <form id="lookup-form" class="panel" novalidate>
+          <div class="tabs" role="tablist" aria-label="Lookup mode">
+            <button
+              type="button"
+              role="tab"
+              id="tab-resolve"
+              aria-selected="true"
+              aria-controls="lookup-panel"
+              data-mode="resolve"
+            >
+              Resolve
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-reverse"
+              aria-selected="false"
+              aria-controls="lookup-panel"
+              data-mode="reverse"
+            >
+              Reverse
+            </button>
+          </div>
+
+          <div id="lookup-panel" role="tabpanel" aria-labelledby="tab-resolve">
+            <label for="query" id="query-label">Name</label>
+            <div class="row">
+              <input
+                id="query"
+                name="query"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="vitalik.eth"
+                required
+              />
+              <button type="submit" id="submit">Look up</button>
+            </div>
+            <p class="hint" id="examples-label">Examples</p>
+            <div
+              class="chips"
+              id="chips"
+              role="group"
+              aria-labelledby="examples-label"
+            ></div>
+          </div>
+        </form>
+
+        <section
+          class="panel result"
+          id="result"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          <p class="idle">Pick a mode, paste a name or address, hit Enter.</p>
+        </section>
+
+        <details class="panel rpcs">
+          <summary>Custom RPCs</summary>
+          <p class="hint">
+            In-memory only. Leave blank to use SDK defaults. Passed to
+            <code>new UNRL({ rpcUrls })</code>.
+          </p>
+          <div class="rpc-grid">
+            <label for="rpc-ethereum">ethereum</label>
+            <input
+              id="rpc-ethereum"
+              name="ethereum"
+              type="url"
+              spellcheck="false"
+              placeholder="https://…"
+              autocomplete="off"
+            />
+            <label for="rpc-base">base</label>
+            <input
+              id="rpc-base"
+              name="base"
+              type="url"
+              spellcheck="false"
+              placeholder="https://…"
+              autocomplete="off"
+            />
+            <label for="rpc-polygon">polygon</label>
+            <input
+              id="rpc-polygon"
+              name="polygon"
+              type="url"
+              spellcheck="false"
+              placeholder="https://…"
+              autocomplete="off"
+            />
+            <label for="rpc-solana">solana</label>
+            <input
+              id="rpc-solana"
+              name="solana"
+              type="url"
+              spellcheck="false"
+              placeholder="https://…"
+              autocomplete="off"
+            />
+          </div>
+        </details>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

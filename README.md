@@ -3,6 +3,8 @@
 [![CI](https://github.com/maskarajr/unrl/actions/workflows/ci.yml/badge.svg)](https://github.com/maskarajr/unrl/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@maskarajr/unrl.svg)](https://www.npmjs.com/package/@maskarajr/unrl)
 
+**[Try it](https://maskarajr.github.io/unrl/)** — live resolve / reverse playground.
+
 > One call. Name → address. TLD picks the module.
 
 **Status: `0.3.x` preview.** Thin TypeScript SDK — not a full identity/profile layer. Paste a name, get `{ address, resolver }`. Missing on-chain records → `address: null`. Unknown TLD / reverse miss → `resolver: null`.
