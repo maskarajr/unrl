@@ -3,9 +3,17 @@
 All notable changes to `@maskarajr/unrl` are listed here.
 GitHub Releases use the same sections per tag (`vX.Y.Z`).
 
-## Unreleased
+## 0.3.0 — 2026-11-29
 
+### Added
+
+- `rpcUrls` (`ethereum`, `base`, `polygon`, `solana`) on `ResolverConfig`. ENS uses Ethereum; Base Names uses Ethereum (L1) and Base (L2 reverse); Unstoppable uses Polygon then Ethereum; SNS uses Solana.
+- SNS on-chain fallback via optional peers `@bonfida/spl-name-service` and `@solana/web3.js` when the v2 proxy fails and a Solana RPC URL is set
 - Publish CI retries npm view on E404 and treats an already-staged npm version as success
+
+### Deprecated
+
+- `rpcUrl` (alias of `rpcUrls.ethereum`) and `solanaRpcUrl` (alias of `rpcUrls.solana`)
 
 ## 0.2.0 — 2026-11-29
 

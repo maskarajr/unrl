@@ -43,14 +43,14 @@ export class BaseNamesResolver implements IResolver {
   private l1Client;
   private baseClient;
 
-  constructor(rpcUrl?: string) {
+  constructor(ethereumRpcUrl?: string, baseRpcUrl?: string) {
     this.l1Client = createPublicClient({
       chain: mainnet,
-      transport: rpcUrl ? http(rpcUrl) : http(),
+      transport: ethereumRpcUrl ? http(ethereumRpcUrl) : http(),
     });
     this.baseClient = createPublicClient({
       chain: base,
-      transport: http(),
+      transport: baseRpcUrl ? http(baseRpcUrl) : http(),
     });
   }
 

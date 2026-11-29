@@ -17,6 +17,7 @@ import type {
 import { isSolanaAddress } from "./utils/address";
 import { joinReverseHits } from "./utils/reverse";
 import { extractTLD, hasNameAndTld, isSupportedTLD } from "./utils/tld";
+import { resolveChainRpcUrls } from "./rpc-urls";
 
 const DEFAULT_TTL = 5 * 60 * 1000; // 5 minutes
 
@@ -41,12 +42,12 @@ export class UNRL {
     this.cache = new TTLCache<ResolverForwardResult>(1024);
     this.reverseCache = new TTLCache<ResolverReverseResult>(1024);
 
-    // Register all resolvers
+    const rpc = resolveChainRpcUrls(config);
     const resolvers: IResolver[] = [
-      new ENSResolver(config.rpcUrl),
-      new SNSResolver(config.solanaRpcUrl),
-      new BaseNamesResolver(config.rpcUrl),
-      new UnstoppableResolver(config.udApiKey, config.rpcUrl),
+      new ENSResolver(rpc.ethereum),
+      new SNSResolver(rpc.solana),
+      new BaseNamesResolver(rpc.ethereum, rpc.base),
+      new UnstoppableResolver(config.udApiKey, rpc.ethereum, rpc.polygon),
     ];
 
     for (const resolver of resolvers) {

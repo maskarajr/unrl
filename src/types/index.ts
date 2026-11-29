@@ -49,10 +49,23 @@ export interface IResolver {
   reverseResolve?(address: string): Promise<ResolverReverseResult>;
 }
 
+export interface RpcUrls {
+  ethereum?: string;
+  base?: string;
+  polygon?: string;
+  solana?: string;
+}
+
 export interface ResolverConfig {
-  /** RPC URL for EVM chains */
+  /** Per-chain JSON-RPC URLs. Unset fields use viem/SNS defaults. */
+  rpcUrls?: RpcUrls;
+  /**
+   * @deprecated Use `rpcUrls.ethereum`. Alias when `rpcUrls.ethereum` is unset.
+   */
   rpcUrl?: string;
-  /** Solana RPC URL */
+  /**
+   * @deprecated Use `rpcUrls.solana`. Alias when `rpcUrls.solana` is unset.
+   */
   solanaRpcUrl?: string;
   /** Unstoppable Domains API key (optional — falls back to on-chain) */
   udApiKey?: string;
