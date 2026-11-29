@@ -47,6 +47,7 @@
               id="tab-resolve"
               aria-selected="true"
               aria-controls="lookup-panel"
+              tabindex="0"
               data-mode="resolve"
             >
               Resolve
@@ -57,6 +58,7 @@
               id="tab-reverse"
               aria-selected="false"
               aria-controls="lookup-panel"
+              tabindex="-1"
               data-mode="reverse"
             >
               Reverse
@@ -92,6 +94,7 @@
           id="result"
           aria-live="polite"
           aria-atomic="true"
+          aria-busy="false"
         >
           <p class="idle">Pick a mode, paste a name or address, hit Enter.</p>
         </section>
@@ -140,6 +143,7 @@
               autocomplete="off"
             />
           </div>
+          <p class="error rpc-error" id="rpc-error" role="alert" hidden></p>
         </details>
       </main>
     </div>
