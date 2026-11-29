@@ -7,6 +7,7 @@ export type {
   ReverseResolvedName,
   ResolverConfig,
   ResolverName,
+  RpcUrls,
   SupportedName,
   SupportedTLD,
 } from "./types";

@@ -107,15 +107,15 @@ export class UnstoppableResolver implements IResolver {
   private polygonClient;
   private ethClient;
 
-  constructor(apiKey?: string, rpcUrl?: string) {
+  constructor(apiKey?: string, ethereumRpcUrl?: string, polygonRpcUrl?: string) {
     this.apiKey = apiKey;
     this.polygonClient = createPublicClient({
       chain: polygon,
-      transport: http(),
+      transport: polygonRpcUrl ? http(polygonRpcUrl) : http(),
     });
     this.ethClient = createPublicClient({
       chain: mainnet,
-      transport: rpcUrl ? http(rpcUrl) : http(),
+      transport: ethereumRpcUrl ? http(ethereumRpcUrl) : http(),
     });
   }
 
