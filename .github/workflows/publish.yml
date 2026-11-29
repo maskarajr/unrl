@@ -93,7 +93,7 @@ jobs:
           steps.gate.outputs.skip_all != 'true'
           && steps.gate.outputs.need_npm == 'true'
           && github.event.inputs.dry_run != 'true'
-        run: npm publish --access public
+        run: node scripts/npm-publish.mjs
 
       - name: Publish to GitHub Packages
         if: >-
@@ -106,4 +106,4 @@ jobs:
           CFG="$RUNNER_TEMP/github.npmrc"
           echo "@maskarajr:registry=https://npm.pkg.github.com" > "$CFG"
           echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> "$CFG"
-          NPM_CONFIG_USERCONFIG="$CFG" npm publish --access public
+          NPM_CONFIG_USERCONFIG="$CFG" node scripts/npm-publish.mjs
