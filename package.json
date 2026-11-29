@@ -1,6 +1,6 @@
 {
   "name": "@maskarajr/unrl",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Preview: TLD-routed name resolution for ENS, SNS, Base Names, and Unstoppable Domains",
   "license": "MIT",
   "author": "maskarajr",
@@ -29,8 +29,8 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup src/index.ts --format cjs,esm --dts",
-    "dev": "tsup src/index.ts --format cjs,esm --dts --watch",
+    "build": "tsup src/index.ts --format cjs,esm --dts --external @bonfida/spl-name-service --external @solana/web3.js",
+    "dev": "tsup src/index.ts --format cjs,esm --dts --watch --external @bonfida/spl-name-service --external @solana/web3.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -52,6 +52,18 @@
   ],
   "dependencies": {
     "viem": "^2.21.0"
+  },
+  "peerDependencies": {
+    "@bonfida/spl-name-service": "^4.0.1",
+    "@solana/web3.js": "^1.98.2"
+  },
+  "peerDependenciesMeta": {
+    "@bonfida/spl-name-service": {
+      "optional": true
+    },
+    "@solana/web3.js": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
