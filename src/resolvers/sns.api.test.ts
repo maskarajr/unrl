@@ -17,7 +17,7 @@ describe("SNSResolver.resolve", () => {
   });
 
   it("hits v2 /resolve with .sns and parses an owner pubkey", async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn<typeof fetch>(async () =>
       jsonResponse({ s: "ok", result: BONFIDA_OWNER })
     );
     vi.stubGlobal("fetch", fetchMock);
@@ -69,7 +69,7 @@ describe("SNSResolver.resolve", () => {
   });
 
   it("returns a miss on Unsupported TLD error envelope", async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn<typeof fetch>(async () =>
       jsonResponse({ s: "error", result: "Unsupported TLD" }, 400)
     );
     vi.stubGlobal("fetch", fetchMock);
@@ -87,7 +87,7 @@ describe("SNSResolver.resolve", () => {
   });
 
   it("appends rpc when configured", async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn<typeof fetch>(async () =>
       jsonResponse({ s: "ok", result: BONFIDA_OWNER })
     );
     vi.stubGlobal("fetch", fetchMock);

@@ -81,7 +81,7 @@ describe("UNRL.reverseResolve Solana", () => {
   });
 
   it("returns the SNS primary domain", async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn<typeof fetch>(async () =>
       jsonResponse({
         s: "ok",
         result: {
@@ -118,7 +118,7 @@ describe("UNRL.reverseResolve Solana", () => {
   });
 
   it("passes a mixed-case Solana address to SNS unmodified", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
       if (url.includes(`primary-domain/${BONFIDA_OWNER}`)) {
         return jsonResponse({ s: "ok", result: { reverse: "couponvault" } });
