@@ -4,10 +4,10 @@ import type {
   IResolver,
   ResolverForwardResult,
   ResolverReverseResult,
-  SupportedTLD,
 } from "../types";
 import { firstUsableEvmAddress, nonempty } from "../utils/address";
 import { extractTLD, hasNameAndTld } from "../utils/tld";
+import { UD_TLDS } from "../utils/ud-tlds";
 import { firstSuccessful } from "../utils/first-successful";
 
 const UD_API = "https://api.unstoppabledomains.com/resolve";
@@ -55,7 +55,7 @@ export function parseUdReverseDomain(data: unknown): string | null {
 
 export function isUnstoppableName(name: string): boolean {
   const tld = extractTLD(name);
-  return hasNameAndTld(name) && UD_TLDS.includes(tld as SupportedTLD);
+  return hasNameAndTld(name) && (UD_TLDS as readonly string[]).includes(tld);
 }
 
 export function udApiNameMatches(
@@ -90,17 +90,6 @@ const proxyReaderAbi = [
     ],
   },
 ] as const;
-
-const UD_TLDS: SupportedTLD[] = [
-  "crypto",
-  "wallet",
-  "nft",
-  "x",
-  "polygon",
-  "dao",
-  "888",
-  "blockchain",
-];
 
 interface UDResolveResponse {
   records: Record<string, string>;

@@ -5,6 +5,13 @@ GitHub Releases use the same sections per tag (`vX.Y.Z`).
 
 ## Unreleased
 
+## 0.2.0 — 2026-11-29
+
+### Added
+
+- Unstoppable TLDs: 92 native UNS/POL names from `https://api.unstoppabledomains.com/resolve/supported_tlds` (`namingService === "UNS"` and `registrationBlockchain === "POL"`, minus `udtest`). DNS/ICANN and BASE/SOL/SONIC registrations are not claimed.
+- `.sns` forward resolve via the SNS resolver (same path as `.sol`)
+
 ## 0.1.2 — 2026-11-22
 
 ### Fixed

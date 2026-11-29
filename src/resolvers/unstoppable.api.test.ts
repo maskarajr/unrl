@@ -59,6 +59,8 @@ describe("parseUdReverseDomain", () => {
 describe("isUnstoppableName", () => {
   it("accepts UD TLDs and rejects ENS", () => {
     expect(isUnstoppableName("maskarachico.nft")).toBe(true);
+    expect(isUnstoppableName("foo.zil")).toBe(true);
     expect(isUnstoppableName("vitalik.eth")).toBe(false);
+    expect(isUnstoppableName("foo.sns")).toBe(false);
   });
 });

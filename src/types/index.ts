@@ -1,31 +1,16 @@
+import { UD_TLDS } from "../utils/ud-tlds";
+
 export type SupportedTLD =
-  | "eth"       // ENS
-  | "sol"       // SNS / Bonfida
-  | "base"      // Base Names
-  | "crypto"    // Unstoppable Domains
-  | "wallet"    // Unstoppable Domains
-  | "nft"       // Unstoppable Domains
-  | "x"         // Unstoppable Domains
-  | "polygon"   // Unstoppable Domains
-  | "dao"       // Unstoppable Domains
-  | "888"       // Unstoppable Domains
-  | "blockchain"; // Unstoppable Domains
+  | "eth"
+  | "sol"
+  | "sns"
+  | "base"
+  | (typeof UD_TLDS)[number];
 
 export type ResolverName = "ens" | "sns" | "basenames" | "unstoppable";
 
 /** Literal names UNRL accepts (last label is a supported TLD). `foo.base.eth` matches `.eth`. */
-export type SupportedName =
-  | `${string}.eth`
-  | `${string}.sol`
-  | `${string}.base`
-  | `${string}.crypto`
-  | `${string}.wallet`
-  | `${string}.nft`
-  | `${string}.x`
-  | `${string}.polygon`
-  | `${string}.dao`
-  | `${string}.888`
-  | `${string}.blockchain`;
+export type SupportedName = `${string}.${SupportedTLD}`;
 
 /**
  * Compile-time TLD check for string literals. Opaque `string` (user input) still allowed.
