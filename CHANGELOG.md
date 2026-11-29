@@ -5,6 +5,8 @@ GitHub Releases use the same sections per tag (`vX.Y.Z`).
 
 ## Unreleased
 
+- Publish CI retries npm view on E404 and treats an already-staged npm version as success
+
 ## 0.2.0 — 2026-11-29
 
 ### Added
