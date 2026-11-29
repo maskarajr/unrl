@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { UNRL } from "./unrl";
+import { UD_TLDS } from "./utils/ud-tlds";
 
 const unrl = new UNRL({ noCache: true });
 
@@ -49,6 +50,44 @@ describe("live forward resolve", () => {
     expect(result.address?.toLowerCase()).toBe(
       "0x8aad44321a86b170879d7a244c1e8d360c99dda8"
     );
+  });
+
+  it("resolves sandy.zil via Unstoppable on-chain", async () => {
+    const result = await unrl.resolve("sandy.zil");
+    expect(result.resolver).toBe("unstoppable");
+    expect(result.address?.toLowerCase()).toBe(
+      "0x94ef5300cbc0aa600a821ccbc561b057e456ab23"
+    );
+  });
+
+  it("resolves bonfida.sns to the same address as bonfida.sol", async () => {
+    const sns = await unrl.resolve("bonfida.sns");
+    const sol = await unrl.resolve("bonfida.sol");
+    expect(sns.resolver).toBe("sns");
+    expect(sol.resolver).toBe("sns");
+    expect(sns.address).toBe("Fw1ETanDZafof7xEULsnq9UY6o71Tpds89tNwPkWLb1v");
+    expect(sns.address).toBe(sol.address);
+  });
+});
+
+describe("live Unstoppable TLD catalog", () => {
+  it("every UD_TLDS entry is still UNS/POL", async () => {
+    const res = await fetch(
+      "https://api.unstoppabledomains.com/resolve/supported_tlds"
+    );
+    expect(res.ok).toBe(true);
+    const data = (await res.json()) as {
+      meta: Record<
+        string,
+        { namingService?: string; registrationBlockchain?: string }
+      >;
+    };
+    for (const tld of UD_TLDS) {
+      expect(data.meta[tld]).toEqual({
+        namingService: "UNS",
+        registrationBlockchain: "POL",
+      });
+    }
   });
 });
 

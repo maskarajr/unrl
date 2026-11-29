@@ -7,10 +7,16 @@ describe("UNRL.whichResolver", () => {
   it("routes by TLD", () => {
     expect(unrl.whichResolver("vitalik.eth")).toBe("ens");
     expect(unrl.whichResolver("toly.sol")).toBe("sns");
+    expect(unrl.whichResolver("foo.sns")).toBe("sns");
+    expect(unrl.whichResolver("foo.sol")).toBe("sns");
     expect(unrl.whichResolver("jesse.base")).toBe("basenames");
     expect(unrl.whichResolver("jesse.base.eth")).toBe("basenames");
     expect(unrl.whichResolver("brad.crypto")).toBe("unstoppable");
     expect(unrl.whichResolver("alice.wallet")).toBe("unstoppable");
+    expect(unrl.whichResolver("foo.zil")).toBe("unstoppable");
+    expect(unrl.whichResolver("foo.bitcoin")).toBe("unstoppable");
+    expect(unrl.whichResolver("foo.anime")).toBe("unstoppable");
+    expect(unrl.whichResolver("foo.go")).toBe("unstoppable");
   });
 
   it("normalizes case and whitespace", () => {
@@ -18,6 +24,8 @@ describe("UNRL.whichResolver", () => {
   });
 
   it("returns null for unsupported TLD", () => {
+    expect(unrl.whichResolver("foo.com" as string)).toBeNull();
+    expect(unrl.whichResolver("foo.ai" as string)).toBeNull();
     expect(unrl.whichResolver("vitalik.xyz" as string)).toBeNull();
     expect(unrl.whichResolver("no-tld" as string)).toBeNull();
     expect(unrl.whichResolver("eth" as string)).toBeNull();

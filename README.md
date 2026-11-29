@@ -5,7 +5,7 @@
 
 > One call. Name → address. TLD picks the module.
 
-**Status: `0.1.x` preview.** Thin TypeScript SDK — not a full identity/profile layer. Paste a name, get `{ address, resolver }`. Missing on-chain records → `address: null`. Unknown TLD / reverse miss → `resolver: null`.
+**Status: `0.2.x` preview.** Thin TypeScript SDK — not a full identity/profile layer. Paste a name, get `{ address, resolver }`. Missing on-chain records → `address: null`. Unknown TLD / reverse miss → `resolver: null`.
 
 Install: [`@maskarajr/unrl`](https://www.npmjs.com/package/@maskarajr/unrl) (unscoped `unrl` is blocked on npm as too similar to existing names).
 
@@ -14,9 +14,9 @@ Install: [`@maskarajr/unrl`](https://www.npmjs.com/package/@maskarajr/unrl) (uns
 | TLD | Module | Address family |
 |-----|--------|----------------|
 | `.eth` | ENS (viem, Ethereum L1) | EVM |
-| `.sol` | SNS / Bonfida (proxy v2) | Solana |
+| `.sol` `.sns` | SNS / Bonfida (proxy v2; `.sol` is rewritten to `.sns` on resolve) | Solana |
 | `.base` | Base Names as `*.base.eth` on L1 | EVM |
-| `.crypto` `.wallet` `.nft` `.x` `.polygon` `.dao` `.888` `.blockchain` | Unstoppable (on-chain ProxyReader; optional API key) | EVM |
+| Unstoppable UNS/POL set (e.g. `.crypto` `.x` `.zil` `.bitcoin` `.anime` `.go`) | Unstoppable (Polygon ProxyReader, Ethereum fallback; optional API key). Source: [supported_tlds](https://api.unstoppabledomains.com/resolve/supported_tlds) filtered to `namingService === "UNS"` and `registrationBlockchain === "POL"` (not `udtest`, not DNS/ICANN, not BASE/SOL/SONIC). | EVM |
 
 ## Install
 
@@ -37,6 +37,7 @@ await unrl.resolve("vitalik.eth");
 // { address: "0xd8dA…", resolver: "ens" }
 
 await unrl.resolve("toly.sol");   // resolver: "sns"
+await unrl.resolve("bonfida.sns"); // resolver: "sns"
 await unrl.resolve("jesse.base"); // resolver: "basenames"
 await unrl.resolve("brad.crypto"); // resolver: "unstoppable"
 // await unrl.resolve("vitalik.eh") // type error: not a valid name

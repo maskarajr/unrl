@@ -24,20 +24,17 @@ describe("isSupportedTLD", () => {
   it("accepts known TLDs", () => {
     expect(isSupportedTLD("eth")).toBe(true);
     expect(isSupportedTLD("sol")).toBe(true);
+    expect(isSupportedTLD("sns")).toBe(true);
     expect(isSupportedTLD("base")).toBe(true);
     expect(isSupportedTLD("crypto")).toBe(true);
-    expect(isSupportedTLD("wallet")).toBe(true);
-    expect(isSupportedTLD("nft")).toBe(true);
-    expect(isSupportedTLD("x")).toBe(true);
-    expect(isSupportedTLD("polygon")).toBe(true);
-    expect(isSupportedTLD("dao")).toBe(true);
-    expect(isSupportedTLD("888")).toBe(true);
-    expect(isSupportedTLD("blockchain")).toBe(true);
+    expect(isSupportedTLD("zil")).toBe(true);
+    expect(isSupportedTLD("bitcoin")).toBe(true);
   });
 
   it("rejects unknown TLDs", () => {
     expect(isSupportedTLD("xyz")).toBe(false);
     expect(isSupportedTLD("com")).toBe(false);
+    expect(isSupportedTLD("ai")).toBe(false);
     expect(isSupportedTLD("")).toBe(false);
   });
 });

@@ -1,4 +1,7 @@
 import type { SupportedTLD } from "../types";
+import { UD_TLDS } from "./ud-tlds";
+
+const CORE_TLDS = ["eth", "sol", "sns", "base"] as const;
 
 /**
  * Extracts the TLD from a name.
@@ -18,12 +21,10 @@ export function extractTLD(name: string): string {
  * Validates that a name has a supported TLD.
  */
 export function isSupportedTLD(tld: string): tld is SupportedTLD {
-  const supported: SupportedTLD[] = [
-    "eth", "sol", "base",
-    "crypto", "wallet", "nft", "x",
-    "polygon", "dao", "888", "blockchain",
-  ];
-  return supported.includes(tld as SupportedTLD);
+  return (
+    (CORE_TLDS as readonly string[]).includes(tld) ||
+    (UD_TLDS as readonly string[]).includes(tld)
+  );
 }
 
 /** True when the name has a label and a TLD (`vitalik.eth`), not a bare suffix (`eth`). */

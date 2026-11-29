@@ -25,7 +25,7 @@ function snsResolveDomain(name: string): string {
 
 export class SNSResolver implements IResolver {
   name = "sns" as const;
-  supportedTLDs = ["sol"] as const;
+  supportedTLDs = ["sol", "sns"] as const;
 
   private rpcUrl?: string;
 
