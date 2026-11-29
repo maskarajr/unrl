@@ -7,6 +7,7 @@ import { UNRL } from "../src/index.ts";
 
 const unrl = new UNRL({
   noCache: true,
+  // rpcUrls: { ethereum: process.env.ETH_RPC, solana: process.env.SOL_RPC },
   // udApiKey: process.env.UD_API_KEY,
 });
 

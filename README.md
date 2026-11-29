@@ -5,7 +5,7 @@
 
 > One call. Name → address. TLD picks the module.
 
-**Status: `0.2.x` preview.** Thin TypeScript SDK — not a full identity/profile layer. Paste a name, get `{ address, resolver }`. Missing on-chain records → `address: null`. Unknown TLD / reverse miss → `resolver: null`.
+**Status: `0.3.x` preview.** Thin TypeScript SDK — not a full identity/profile layer. Paste a name, get `{ address, resolver }`. Missing on-chain records → `address: null`. Unknown TLD / reverse miss → `resolver: null`.
 
 Install: [`@maskarajr/unrl`](https://www.npmjs.com/package/@maskarajr/unrl) (unscoped `unrl` is blocked on npm as too similar to existing names).
 
@@ -58,11 +58,15 @@ unrl.clearCache();
 
 ```typescript
 const unrl = new UNRL({
-  // EVM JSON-RPC. Default: viem public transport (not Cloudflare).
-  rpcUrl: "https://eth-mainnet.g.alchemy.com/v2/YOUR_KEY",
+  rpcUrls: {
+    ethereum: "https://eth-mainnet.g.alchemy.com/v2/YOUR_KEY",
+    base: "https://mainnet.base.org",
+    polygon: "https://polygon-rpc.com",
+    solana: "https://api.mainnet-beta.solana.com",
+  },
 
-  // Optional SNS proxy `rpc` query param.
-  solanaRpcUrl: "https://api.mainnet-beta.solana.com",
+  // Deprecated aliases — used only when the matching rpcUrls field is unset:
+  // rpcUrl → rpcUrls.ethereum, solanaRpcUrl → rpcUrls.solana
 
   // Optional Unstoppable REST key. Without it, Polygon then Ethereum ProxyReader.
   udApiKey: "YOUR_UD_API_KEY",
@@ -73,6 +77,16 @@ const unrl = new UNRL({
   noCache: false,
 });
 ```
+
+Unset RPC fields use viem's default `http()` (ENS / Base L1 / Base L2 / Unstoppable Polygon+Ethereum). SNS still uses the v2 proxy first and passes `rpcUrls.solana` as the `?rpc=` query param. If that proxy fails **and** a Solana RPC URL is set, UNRL falls back to the official SNS SDK against that RPC.
+
+Fallback is optional — do not install these unless you want on-chain SNS after a proxy miss:
+
+```bash
+npm install @bonfida/spl-name-service @solana/web3.js
+```
+
+If those packages are missing, the result stays a miss (`address`/`name` null).
 
 ## Scripts
 
