@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UNRL } from "./unrl";
+import { ENSResolver } from "./resolvers/ens";
+import { BaseNamesResolver } from "./resolvers/basenames";
+import { UnstoppableResolver } from "./resolvers/unstoppable";
+import { SNSResolver } from "./resolvers/sns";
+import type { ResolverName, ResolverReverseResult } from "./types";
 
 describe("UNRL.whichResolver", () => {
   const unrl = new UNRL({ noCache: true });
@@ -148,5 +153,138 @@ describe("UNRL.reverseResolve Solana", () => {
       resolver: null,
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+const EVM = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045";
+
+function reverseHit(
+  name: string | null,
+  resolver: ResolverName
+): ResolverReverseResult {
+  return { address: EVM, name, resolver };
+}
+
+function stubEvmReverse(map: Partial<Record<ResolverName, ResolverReverseResult>>) {
+  vi.spyOn(ENSResolver.prototype, "reverseResolve").mockImplementation(
+    async () => map.ens ?? reverseHit(null, "ens")
+  );
+  vi.spyOn(BaseNamesResolver.prototype, "reverseResolve").mockImplementation(
+    async () => map.basenames ?? reverseHit(null, "basenames")
+  );
+  vi.spyOn(UnstoppableResolver.prototype, "reverseResolve").mockImplementation(
+    async () => map.unstoppable ?? reverseHit(null, "unstoppable")
+  );
+}
+
+describe("UNRL.reverseResolveAll", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("returns every per-resolver hit in reverseResolve order", async () => {
+    stubEvmReverse({
+      ens: reverseHit("vitalik.eth", "ens"),
+      basenames: reverseHit("jesse.base.eth", "basenames"),
+      unstoppable: reverseHit("brad.crypto", "unstoppable"),
+    });
+
+    const unrl = new UNRL({ noCache: true });
+    await expect(unrl.reverseResolveAll(EVM)).resolves.toEqual([
+      { name: "vitalik.eth", resolver: "ens" },
+      { name: "jesse.base.eth", resolver: "basenames" },
+      { name: "brad.crypto", resolver: "unstoppable" },
+    ]);
+  });
+
+  it("returns a single hit", async () => {
+    stubEvmReverse({
+      ens: reverseHit("vitalik.eth", "ens"),
+    });
+
+    const unrl = new UNRL({ noCache: true });
+    await expect(unrl.reverseResolveAll(EVM)).resolves.toEqual([
+      { name: "vitalik.eth", resolver: "ens" },
+    ]);
+  });
+
+  it("returns an empty array when no resolver hits", async () => {
+    stubEvmReverse({});
+
+    const unrl = new UNRL({ noCache: true });
+    await expect(unrl.reverseResolveAll(EVM)).resolves.toEqual([]);
+    await expect(unrl.reverseResolveAll("not-a-wallet")).resolves.toEqual([]);
+  });
+
+  it("rejects when a resolver throws, matching reverseResolve", async () => {
+    stubEvmReverse({
+      ens: reverseHit("vitalik.eth", "ens"),
+    });
+    vi.spyOn(BaseNamesResolver.prototype, "reverseResolve").mockRejectedValue(
+      new Error("base down")
+    );
+
+    const unrl = new UNRL({ noCache: true });
+    await expect(unrl.reverseResolve(EVM)).rejects.toThrow("base down");
+    await expect(unrl.reverseResolveAll(EVM)).rejects.toThrow("base down");
+  });
+
+  it("dedupes identical name and resolver pairs", async () => {
+    vi.spyOn(ENSResolver.prototype, "reverseResolve").mockResolvedValue(
+      reverseHit("foo.eth", "ens")
+    );
+    vi.spyOn(BaseNamesResolver.prototype, "reverseResolve").mockResolvedValue(
+      reverseHit("foo.eth", "ens")
+    );
+    vi.spyOn(UnstoppableResolver.prototype, "reverseResolve").mockResolvedValue(
+      reverseHit(null, "unstoppable")
+    );
+
+    const unrl = new UNRL({ noCache: true });
+    await expect(unrl.reverseResolveAll(EVM)).resolves.toEqual([
+      { name: "foo.eth", resolver: "ens" },
+    ]);
+  });
+
+  it("reverseResolve still matches reverseResolveAll[0] on a single hit", async () => {
+    stubEvmReverse({
+      ens: reverseHit("vitalik.eth", "ens"),
+    });
+
+    const unrl = new UNRL({ noCache: true });
+    const all = await unrl.reverseResolveAll(EVM);
+    const one = await unrl.reverseResolve(EVM);
+    expect(one).toEqual({
+      name: all[0]?.name ?? null,
+      resolver: all[0]?.resolver ?? null,
+    });
+  });
+
+  it("reverseResolve joined first name still equals reverseResolveAll[0].name", async () => {
+    stubEvmReverse({
+      ens: reverseHit("vitalik.eth", "ens"),
+      basenames: reverseHit("jesse.base.eth", "basenames"),
+      unstoppable: reverseHit("brad.crypto", "unstoppable"),
+    });
+
+    const unrl = new UNRL({ noCache: true });
+    const all = await unrl.reverseResolveAll(EVM);
+    const one = await unrl.reverseResolve(EVM);
+    expect(one.name?.split(", ")[0]).toBe(all[0]?.name);
+    expect(one.resolver?.split(", ")[0]).toBe(all[0]?.resolver);
+  });
+
+  it("returns the SNS primary for a Solana wallet", async () => {
+    vi.spyOn(SNSResolver.prototype, "reverseResolve").mockResolvedValue({
+      address: BONFIDA_OWNER,
+      name: "couponvault.sol",
+      resolver: "sns",
+    });
+
+    const unrl = new UNRL({ noCache: true });
+    await expect(unrl.reverseResolveAll(BONFIDA_OWNER)).resolves.toEqual([
+      { name: "couponvault.sol", resolver: "sns" },
+    ]);
   });
 });
