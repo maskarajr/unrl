@@ -23,3 +23,18 @@ export function parseNames(
 
   return { names, truncated };
 }
+
+/** Merge a chip example into the textarea without applying BULK_CAP. */
+export function appendBulkName(current: string, example: string): string {
+  const extra = example.trim();
+  if (!extra) return current;
+  const { names } = parseNames(current, Number.POSITIVE_INFINITY);
+  if (names.some((name) => name.toLowerCase() === extra.toLowerCase())) {
+    return names.join("\n");
+  }
+  return [...names, extra].join("\n");
+}
+
+export function shouldStartChipLookup(inFlight: boolean): boolean {
+  return !inFlight;
+}

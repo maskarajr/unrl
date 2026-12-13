@@ -1,4 +1,4 @@
-const FORMULA_PREFIX = /^[=+\-@]/;
+const FORMULA_PREFIX = /^[\t\r\n ]*[=+\-@]/;
 
 /** RFC 4180 cell encoding plus a leading `'` for spreadsheet formula injection. */
 export function csvCell(value: string): string {

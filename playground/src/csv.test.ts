@@ -21,6 +21,13 @@ describe("csvCell", () => {
     expect(csvCell("@sum")).toBe("'@sum");
   });
 
+  it("guards formulas after a leading tab, CR, LF, or space", () => {
+    expect(csvCell("\t=HYPERLINK(\"x\")")).toBe(`"'\t=HYPERLINK(""x"")"`);
+    expect(csvCell("\r=1+1")).toBe(`"'\r=1+1"`);
+    expect(csvCell("\n=1+1")).toBe(`"'\n=1+1"`);
+    expect(csvCell(" =1+1")).toBe("' =1+1");
+  });
+
   it("guards then quotes when both apply", () => {
     expect(csvCell("=1,2")).toBe(`"'=1,2"`);
   });

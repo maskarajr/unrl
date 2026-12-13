@@ -1,7 +1,7 @@
 import { UNRL } from "@maskarajr/unrl";
 import type { RpcUrls } from "@maskarajr/unrl";
 import { toCsv, type CsvRow } from "./csv";
-import { BULK_CAP, parseNames } from "./parse-names";
+import { appendBulkName, BULK_CAP, parseNames, shouldStartChipLookup } from "./parse-names";
 
 type Mode = "resolve" | "reverse" | "bulk";
 
@@ -172,9 +172,9 @@ function renderChips(examples: readonly string[]): void {
     chip.textContent = example;
     chip.title = example;
     chip.addEventListener("click", () => {
+      if (!shouldStartChipLookup(submit.disabled || bulkSubmit.disabled)) return;
       if (mode === "bulk") {
-        const { names } = parseNames(`${namesInput.value}\n${example}`);
-        namesInput.value = names.join("\n");
+        namesInput.value = appendBulkName(namesInput.value, example);
         namesInput.focus();
         void runBulk();
         return;
@@ -379,6 +379,7 @@ async function copyText(button: HTMLButtonElement, value: string): Promise<void>
 }
 
 async function runLookup(): Promise<void> {
+  if (mode === "bulk") return;
   const query = queryInput.value.trim();
   const id = bumpRequestId();
   clearRpcError();
@@ -436,8 +437,6 @@ async function runLookup(): Promise<void> {
         renderHit(hit.name, hit.resolver ?? "unknown", latencyMs);
         break;
       }
-      case "bulk":
-        break;
       default:
         assertNever(mode);
     }
