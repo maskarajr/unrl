@@ -3,6 +3,12 @@
 All notable changes to `@maskarajr/unrl` are listed here.
 GitHub Releases use the same sections per tag (`vX.Y.Z`).
 
+## Unreleased
+
+### Added
+
+- CLI (`npx @maskarajr/unrl <name>`): forward resolve, `--reverse`, `--json`, piped `resolveMany`, `--help` / `--version`
+
 ## 0.3.0 — 2026-11-29
 
 ### Added
