@@ -25,7 +25,7 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <a class="skip-link" href="#query">Skip to lookup</a>
+    <a class="skip-link" href="#query" id="skip-link">Skip to lookup</a>
     <div class="shell">
       <header class="hero">
         <p class="kicker">@maskarajr/unrl</p>
@@ -63,21 +63,51 @@
             >
               Reverse
             </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-bulk"
+              aria-selected="false"
+              aria-controls="lookup-panel"
+              tabindex="-1"
+              data-mode="bulk"
+            >
+              Bulk
+            </button>
           </div>
 
           <div id="lookup-panel" role="tabpanel" aria-labelledby="tab-resolve">
-            <label for="query" id="query-label">Name</label>
-            <div class="row">
-              <input
-                id="query"
-                name="query"
-                type="text"
+            <div id="single-fields">
+              <label for="query" id="query-label">Name</label>
+              <div class="row">
+                <input
+                  id="query"
+                  name="query"
+                  type="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="vitalik.eth"
+                  required
+                />
+                <button type="submit" id="submit">Look up</button>
+              </div>
+            </div>
+            <div id="bulk-fields" hidden>
+              <label for="names">Names</label>
+              <textarea
+                id="names"
+                name="names"
+                rows="6"
                 autocomplete="off"
                 spellcheck="false"
-                placeholder="vitalik.eth"
-                required
-              />
-              <button type="submit" id="submit">Look up</button>
+                placeholder="vitalik.eth&#10;nick.eth, toly.sol"
+              ></textarea>
+              <p class="hint" id="bulk-hint">
+                Newlines, commas, or spaces. Unique names, max 200.
+              </p>
+              <div class="row bulk-actions">
+                <button type="submit" id="bulk-submit">Resolve all</button>
+              </div>
             </div>
             <p class="hint" id="examples-label">Examples</p>
             <div

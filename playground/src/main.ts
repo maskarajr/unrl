@@ -1,7 +1,9 @@
 import { UNRL } from "@maskarajr/unrl";
 import type { RpcUrls } from "@maskarajr/unrl";
+import { toCsv, type CsvRow } from "./csv";
+import { BULK_CAP, parseNames } from "./parse-names";
 
-type Mode = "resolve" | "reverse";
+type Mode = "resolve" | "reverse" | "bulk";
 
 const RESOLVE_EXAMPLES = [
   "vitalik.eth",
@@ -16,8 +18,15 @@ const REVERSE_EXAMPLES = [
   "Fw1ETanDZafof7xEULsnq9UY6o71Tpds89tNwPkWLb1v",
 ] as const;
 
+const BULK_EXAMPLES = [
+  "vitalik.eth",
+  "nick.eth",
+  "toly.sol",
+  "not-a-real-name.eth",
+] as const;
+
 const RPC_FIELDS = ["ethereum", "base", "polygon", "solana"] as const;
-const TAB_ORDER: readonly Mode[] = ["resolve", "reverse"];
+const TAB_ORDER: readonly Mode[] = ["resolve", "reverse", "bulk"];
 
 function requireEl<T extends Element>(
   selector: string,
@@ -36,7 +45,15 @@ const queryLabel = requireEl(
   "#query-label",
   (n): n is HTMLLabelElement => n instanceof HTMLLabelElement,
 );
+const namesInput = requireEl("#names", (n): n is HTMLTextAreaElement => n instanceof HTMLTextAreaElement);
+const singleFields = requireEl("#single-fields", (n): n is HTMLElement => n instanceof HTMLElement);
+const bulkFields = requireEl("#bulk-fields", (n): n is HTMLElement => n instanceof HTMLElement);
+const skipLink = requireEl("#skip-link", (n): n is HTMLAnchorElement => n instanceof HTMLAnchorElement);
 const submit = requireEl("#submit", (n): n is HTMLButtonElement => n instanceof HTMLButtonElement);
+const bulkSubmit = requireEl(
+  "#bulk-submit",
+  (n): n is HTMLButtonElement => n instanceof HTMLButtonElement,
+);
 const chips = requireEl("#chips", (n): n is HTMLElement => n instanceof HTMLElement);
 const result = requireEl("#result", (n): n is HTMLElement => n instanceof HTMLElement);
 const panel = requireEl("#lookup-panel", (n): n is HTMLElement => n instanceof HTMLElement);
@@ -50,7 +67,8 @@ let requestId = 0;
 let copyReset: number | undefined;
 let cachedRpcKey = "";
 let cachedClient: UNRL | undefined;
-const queries: Record<Mode, string> = { resolve: "", reverse: "" };
+const queries: Record<Mode, string> = { resolve: "", reverse: "", bulk: "" };
+let lastBulkRows: CsvRow[] = [];
 
 function assertNever(value: never): never {
   throw new Error(`Unhandled mode: ${String(value)}`);
@@ -63,6 +81,11 @@ function bumpRequestId(): number {
 
 function setBusy(busy: boolean): void {
   result.setAttribute("aria-busy", busy ? "true" : "false");
+}
+
+function setSubmitDisabled(disabled: boolean): void {
+  submit.disabled = disabled;
+  bulkSubmit.disabled = disabled;
 }
 
 function clearRpcError(): void {
@@ -82,16 +105,37 @@ function isCurrent(id: number): boolean {
   return id === requestId;
 }
 
+function tabIdFor(next: Mode): string {
+  switch (next) {
+    case "resolve":
+      return "tab-resolve";
+    case "reverse":
+      return "tab-reverse";
+    case "bulk":
+      return "tab-bulk";
+    default:
+      return assertNever(next);
+  }
+}
+
 function setMode(next: Mode, focusTab = false): void {
-  queries[mode] = queryInput.value;
+  if (mode === "bulk") queries.bulk = namesInput.value;
+  else queries[mode] = queryInput.value;
   bumpRequestId();
-  submit.disabled = false;
+  setSubmitDisabled(false);
   setBusy(false);
   renderIdle();
   clearRpcError();
 
   mode = next;
-  queryInput.value = queries[next];
+  const bulk = next === "bulk";
+  singleFields.hidden = bulk;
+  bulkFields.hidden = !bulk;
+  queryInput.required = !bulk;
+  skipLink.href = bulk ? "#names" : "#query";
+
+  if (bulk) namesInput.value = queries.bulk;
+  else queryInput.value = queries[next];
 
   for (const tab of tabs) {
     const selected = tab.dataset.mode === next;
@@ -99,10 +143,7 @@ function setMode(next: Mode, focusTab = false): void {
     tab.tabIndex = selected ? 0 : -1;
     if (selected && focusTab) tab.focus();
   }
-  panel.setAttribute(
-    "aria-labelledby",
-    next === "resolve" ? "tab-resolve" : "tab-reverse",
-  );
+  panel.setAttribute("aria-labelledby", tabIdFor(next));
   switch (next) {
     case "resolve":
       queryLabel.textContent = "Name";
@@ -113,6 +154,9 @@ function setMode(next: Mode, focusTab = false): void {
       queryLabel.textContent = "Address";
       queryInput.placeholder = "0xd8dA… or Solana pubkey";
       renderChips(REVERSE_EXAMPLES);
+      break;
+    case "bulk":
+      renderChips(BULK_EXAMPLES);
       break;
     default:
       assertNever(next);
@@ -128,6 +172,13 @@ function renderChips(examples: readonly string[]): void {
     chip.textContent = example;
     chip.title = example;
     chip.addEventListener("click", () => {
+      if (mode === "bulk") {
+        const { names } = parseNames(`${namesInput.value}\n${example}`);
+        namesInput.value = names.join("\n");
+        namesInput.focus();
+        void runBulk();
+        return;
+      }
       queryInput.value = example;
       queryInput.focus();
       void runLookup();
@@ -179,11 +230,12 @@ function escapeHtml(value: string): string {
 }
 
 function renderIdle(): void {
+  lastBulkRows = [];
   result.innerHTML = `<p class="idle">Pick a mode, paste a name or address, hit Enter.</p>`;
 }
 
-function renderLoading(): void {
-  result.innerHTML = `<p class="loading">Looking up…</p>`;
+function renderLoading(message = "Looking up…"): void {
+  result.innerHTML = `<p class="loading">${escapeHtml(message)}</p>`;
 }
 
 function renderError(message: string): void {
@@ -191,7 +243,7 @@ function renderError(message: string): void {
 }
 
 function renderMiss(kind: Mode, latencyMs: number): void {
-  const what = kind === "resolve" ? "address" : "name";
+  const what = kind === "reverse" ? "name" : "address";
   result.innerHTML = `
     <p class="miss">No ${what} found.</p>
     <div class="meta"><span class="latency">${latencyMs} ms</span></div>
@@ -212,6 +264,72 @@ function renderHit(value: string, resolver: string, latencyMs: number): void {
   copy.addEventListener("click", () => {
     void copyText(copy, value);
   });
+}
+
+function rowClass(status: string): string {
+  if (status === "ok") return "hit";
+  if (status === "not found") return "miss";
+  return "error-row";
+}
+
+function renderBulkTable(rows: readonly CsvRow[], truncated: boolean, latencyMs: number): void {
+  lastBulkRows = [...rows];
+  const hits = rows.filter((row) => row.status === "ok").length;
+  const note = truncated
+    ? `<p class="bulk-note">Capped at ${BULK_CAP} unique names. Extra input was ignored.</p>`
+    : "";
+  const body = rows
+    .map((row) => {
+      const address = row.address || "—";
+      const resolver = row.resolver || "—";
+      return `<tr class="${rowClass(row.status)}">
+        <td>${escapeHtml(row.name)}</td>
+        <td>${escapeHtml(address)}</td>
+        <td>${escapeHtml(resolver)}</td>
+        <td class="status">${escapeHtml(row.status)}</td>
+      </tr>`;
+    })
+    .join("");
+
+  result.innerHTML = `
+    ${note}
+    <div class="bulk-toolbar">
+      <p class="bulk-count">${hits} of ${rows.length} resolved · ${latencyMs} ms</p>
+      <button type="button" class="copy" id="download-csv">Download CSV</button>
+    </div>
+    <div class="bulk-table-wrap">
+      <table class="bulk-table">
+        <thead>
+          <tr>
+            <th>name</th>
+            <th>address</th>
+            <th>resolver</th>
+            <th>status</th>
+          </tr>
+        </thead>
+        <tbody>${body}</tbody>
+      </table>
+    </div>
+  `;
+
+  const download = document.querySelector("#download-csv");
+  if (!(download instanceof HTMLButtonElement)) return;
+  download.addEventListener("click", () => {
+    downloadCsv(lastBulkRows);
+  });
+}
+
+function downloadCsv(rows: readonly CsvRow[]): void {
+  const blob = new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "unrl-bulk.csv";
+  link.rel = "noopener";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 async function copyText(button: HTMLButtonElement, value: string): Promise<void> {
@@ -268,7 +386,7 @@ async function runLookup(): Promise<void> {
   if (!query) {
     if (!isCurrent(id)) return;
     setBusy(false);
-    submit.disabled = false;
+    setSubmitDisabled(false);
     renderError("Enter a value to look up.");
     queryInput.focus();
     return;
@@ -278,12 +396,12 @@ async function runLookup(): Promise<void> {
   if (!rpc.ok) {
     if (!isCurrent(id)) return;
     setBusy(false);
-    submit.disabled = false;
+    setSubmitDisabled(false);
     showRpcError(rpc.field);
     return;
   }
 
-  submit.disabled = true;
+  setSubmitDisabled(true);
   setBusy(true);
   renderLoading();
   const started = performance.now();
@@ -318,6 +436,8 @@ async function runLookup(): Promise<void> {
         renderHit(hit.name, hit.resolver ?? "unknown", latencyMs);
         break;
       }
+      case "bulk":
+        break;
       default:
         assertNever(mode);
     }
@@ -328,7 +448,73 @@ async function runLookup(): Promise<void> {
     renderError(message);
   } finally {
     if (!isCurrent(id)) return;
-    submit.disabled = false;
+    setSubmitDisabled(false);
+    setBusy(false);
+  }
+}
+
+async function runBulk(): Promise<void> {
+  const { names, truncated } = parseNames(namesInput.value);
+  const id = bumpRequestId();
+  clearRpcError();
+
+  if (names.length === 0) {
+    if (!isCurrent(id)) return;
+    setBusy(false);
+    setSubmitDisabled(false);
+    renderError("Enter names to look up.");
+    namesInput.focus();
+    return;
+  }
+
+  const rpc = readRpcUrls();
+  if (!rpc.ok) {
+    if (!isCurrent(id)) return;
+    setBusy(false);
+    setSubmitDisabled(false);
+    showRpcError(rpc.field);
+    return;
+  }
+
+  setSubmitDisabled(true);
+  setBusy(true);
+  renderLoading(`Resolving ${names.length} name${names.length === 1 ? "" : "s"}…`);
+  const started = performance.now();
+
+  try {
+    const unrl = client(rpc.rpcUrls);
+    const hits = await unrl.resolveMany(names);
+    if (!isCurrent(id)) return;
+    const latencyMs = Math.round(performance.now() - started);
+    const rows: CsvRow[] = names.map((name, index) => {
+      const hit = hits[index];
+      if (!hit) {
+        return { name, address: "", resolver: "", status: "error" };
+      }
+      if (!hit.address) {
+        return {
+          name,
+          address: "",
+          resolver: hit.resolver ?? "",
+          status: "not found",
+        };
+      }
+      return {
+        name,
+        address: hit.address,
+        resolver: hit.resolver ?? "unknown",
+        status: "ok",
+      };
+    });
+    renderBulkTable(rows, truncated, latencyMs);
+  } catch (error) {
+    if (!isCurrent(id)) return;
+    const message =
+      error instanceof Error ? error.message : "Lookup failed unexpectedly.";
+    renderError(message);
+  } finally {
+    if (!isCurrent(id)) return;
+    setSubmitDisabled(false);
     setBusy(false);
   }
 }
@@ -341,9 +527,9 @@ function modeFromKey(key: string, current: Mode): Mode | null {
     case "ArrowRight":
       return TAB_ORDER[(index + 1) % TAB_ORDER.length];
     case "Home":
-      return "resolve";
+      return TAB_ORDER[0];
     case "End":
-      return "reverse";
+      return TAB_ORDER[TAB_ORDER.length - 1];
     default:
       return null;
   }
@@ -352,7 +538,7 @@ function modeFromKey(key: string, current: Mode): Mode | null {
 for (const tab of tabs) {
   tab.addEventListener("click", () => {
     const next = tab.dataset.mode;
-    if (next === "resolve" || next === "reverse") setMode(next);
+    if (next === "resolve" || next === "reverse" || next === "bulk") setMode(next);
   });
 }
 
@@ -365,7 +551,8 @@ tabList.addEventListener("keydown", (event) => {
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  void runLookup();
+  if (mode === "bulk") void runBulk();
+  else void runLookup();
 });
 
 setMode("resolve");
