@@ -243,9 +243,9 @@ export async function runCli(io: CliIo): Promise<number> {
   }
 
   const create = io.createUnrl ?? ((config) => new UNRL(config));
-  const unrl = create(resolverConfig(parsed.rpcUrls));
 
   try {
+    const unrl = create(resolverConfig(parsed.rpcUrls));
     if (parsed.command === "forward") {
       const result = await unrl.resolve(parsed.name);
       writeln(io.stdout, formatForward(result, parsed.json));
@@ -273,6 +273,16 @@ export async function runCli(io: CliIo): Promise<number> {
   }
 }
 
+function flush(stream: NodeJS.WriteStream): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (stream.writableEnded || stream.destroyed) {
+      resolve();
+      return;
+    }
+    stream.write("", (err) => (err ? reject(err) : resolve()));
+  });
+}
+
 if (!process.env.VITEST) {
   void runCli({
     argv: process.argv.slice(2),
@@ -281,7 +291,14 @@ if (!process.env.VITEST) {
     stderr: process.stderr,
     stdinIsTTY: Boolean(process.stdin.isTTY),
     version: packageVersion(),
-  }).then((code) => {
-    process.exit(code);
-  });
+  })
+    .then(async (code) => {
+      await Promise.all([flush(process.stdout), flush(process.stderr)]);
+      process.exit(code);
+    })
+    .catch((err) => {
+      const message = err instanceof Error ? err.message : String(err);
+      process.stderr.write(`unrl: ${message}\n`);
+      process.exit(EXIT_NOT_FOUND);
+    });
 }

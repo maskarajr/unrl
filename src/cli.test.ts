@@ -348,4 +348,21 @@ describe("runCli", () => {
     expect(code).toBe(EXIT_NOT_FOUND);
     expect(io.err).toBe("unrl: rpc down\n");
   });
+
+  it("catches UNRL construction errors", async () => {
+    const io = captured();
+    const code = await runCli({
+      argv: ["vitalik.eth"],
+      stdin: Readable.from([]),
+      stdout: io.stdout,
+      stderr: io.stderr,
+      stdinIsTTY: true,
+      version: "0.0.0",
+      createUnrl: () => {
+        throw new Error("bad rpc url");
+      },
+    });
+    expect(code).toBe(EXIT_NOT_FOUND);
+    expect(io.err).toBe("unrl: bad rpc url\n");
+  });
 });
