@@ -182,9 +182,9 @@ export class UNRL {
       evmOrder.map(async (resolverName) => {
         const resolver = byName.get(resolverName);
         if (!resolver?.reverseResolve) {
-          return { address, name: null, resolver: resolverName };
+          return { address: normalized, name: null, resolver: resolverName };
         }
-        return resolver.reverseResolve(address);
+        return resolver.reverseResolve(normalized);
       })
     );
   }

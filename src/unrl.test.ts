@@ -275,6 +275,26 @@ describe("UNRL.reverseResolveAll", () => {
     expect(one.resolver?.split(", ")[0]).toBe(all[0]?.resolver);
   });
 
+  it("passes trimmed lowercase EVM addresses to each resolver", async () => {
+    const ens = vi
+      .spyOn(ENSResolver.prototype, "reverseResolve")
+      .mockResolvedValue(reverseHit("vitalik.eth", "ens"));
+    const base = vi
+      .spyOn(BaseNamesResolver.prototype, "reverseResolve")
+      .mockResolvedValue(reverseHit(null, "basenames"));
+    const ud = vi
+      .spyOn(UnstoppableResolver.prototype, "reverseResolve")
+      .mockResolvedValue(reverseHit(null, "unstoppable"));
+
+    const unrl = new UNRL({ noCache: true });
+    await unrl.reverseResolveAll(`  ${EVM}  `);
+
+    const expected = EVM.toLowerCase();
+    expect(ens).toHaveBeenCalledWith(expected);
+    expect(base).toHaveBeenCalledWith(expected);
+    expect(ud).toHaveBeenCalledWith(expected);
+  });
+
   it("returns the SNS primary for a Solana wallet", async () => {
     vi.spyOn(SNSResolver.prototype, "reverseResolve").mockResolvedValue({
       address: BONFIDA_OWNER,
