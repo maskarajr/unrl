@@ -30,13 +30,13 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: true
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
 
@@ -92,3 +92,12 @@ jobs:
             gh pr create --base main --head "$BRANCH" --title "chore(release): ${TAG}" --body "$body"
           fi
           gh workflow run ci.yml --ref "$BRANCH"
+          stale="$(gh pr list --base main --state open --json number,headRefName,isCrossRepository)"
+          nums="$(printf '%s' "$stale" | VERSION="$VERSION" node scripts/filter-superseded-release-prs.mjs)"
+          while IFS= read -r num; do
+            [[ -z "$num" ]] && continue
+            gh pr comment "$num" --body "Superseded by ${TAG} (${BRANCH})." \
+              || echo "warning: failed to close #${num}" >&2
+            gh pr close "$num" \
+              || echo "warning: failed to close #${num}" >&2
+          done <<< "$nums"

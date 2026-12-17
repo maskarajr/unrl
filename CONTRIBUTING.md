@@ -51,4 +51,10 @@ Merging a version bump does **not** publish. Publish runs on an annotated tag.
 2. Review and merge the release PR into `main`.
 3. On the merge commit, push `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`. `publish.yml` runs on `v*.*.*` tags (npm provenance, GitHub Packages, GitHub Release). Re-runs are idempotent if that version already exists.
 
+Release rules:
+
+- `publish.yml` only publishes a `v*.*.*` tag whose commit is already on `main`.
+- Prepare release auto-closes superseded same-repo `chore/release-v*` PRs whose version is **strictly less** than the new one (fork PRs are never closed).
+- Leftover `## Unreleased` entries must be bullets (`-`, `*`, or `+`) under `###` headings. Indented wraps and nested bullets are kept; non-bullet prose fails before `package.json` is mutated (including `--dry-run`).
+
 Do not push tags from a branch other than `main`. Do not bump the version on a feature PR.

@@ -1,4 +1,10 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -12,9 +18,12 @@ import {
   parseIso,
   previousTag,
   renderSection,
+  mergeUnreleased,
+  readLeftoverUnreleased,
   spliceChangelog,
   stripConv,
   tagOnFirstParent,
+  validateLeftoverUnreleased,
 } from "./release-notes.mjs";
 
 function git(
@@ -134,6 +143,113 @@ describe("grouping", () => {
     expect(next).toContain("- a fix");
     expect(next).not.toMatch(/^## Unreleased/m);
     expect(next).toContain("## 0.4.0 — 2026-12-17");
+  });
+
+  it("readLeftoverUnreleased keeps body when Unreleased is last and contains z", () => {
+    const changelog = `# Changelog\n\n## Unreleased\n\n### Added\n\n- zero-copy zigzag\n`;
+    expect(readLeftoverUnreleased(changelog)).toBe(
+      "### Added\n\n- zero-copy zigzag"
+    );
+  });
+
+  it("readLeftoverUnreleased does not stop at z before the next ## section", () => {
+    const changelog = `# Changelog\n\n## Unreleased\n\n### Added\n\n- zero-copy zigzag\n\n## 0.4.0 — 2026-12-17\n\n- old\n`;
+    expect(readLeftoverUnreleased(changelog)).toBe(
+      "### Added\n\n- zero-copy zigzag"
+    );
+  });
+
+  it("preserves indented sub-bullets and wrapped continuation lines", () => {
+    const leftover = `### Added\n\n- parent item\n  wrapped continuation\n  - nested child\n    nested wrap\n`;
+    const generated = `## 0.4.1 — 2026-12-18\n\n### Fixed\n\n- a fix\n`;
+    const merged = mergeUnreleased(generated, leftover);
+    expect(merged).toContain("- a fix");
+    expect(merged).toContain("- parent item\n  wrapped continuation\n  - nested child\n    nested wrap");
+    const changelog = `# Changelog\n\n## Unreleased\n\n${leftover}\n## 0.4.0 — 2026-12-17\n\n- old\n`;
+    const next = spliceChangelog(changelog, generated);
+    expect(next).toContain("  - nested child");
+    expect(next).toContain("  wrapped continuation");
+  });
+
+  it("fails loudly on non-bullet Unreleased prose", () => {
+    expect(() =>
+      mergeUnreleased(
+        "## 0.4.1 — 2026-12-18\n\n### Fixed\n\n- a fix\n",
+        "### Added\n\nthis paragraph is not a bullet\n"
+      )
+    ).toThrow(/cannot be merged.*this paragraph is not a bullet/);
+  });
+
+  it("normalizes * and + Unreleased bullets to - ", () => {
+    const leftover = `### Added\n\n* star item\n+ plus item\n`;
+    const generated = `## 0.4.1 — 2026-12-18\n\n### Fixed\n\n- a fix\n`;
+    const merged = mergeUnreleased(generated, leftover);
+    expect(merged).toContain("- star item");
+    expect(merged).toContain("- plus item");
+    expect(merged).not.toMatch(/^\* /m);
+    expect(merged).not.toMatch(/^\+ /m);
+  });
+
+  it("preserves blank lines inside multi-line bullets", () => {
+    const leftover = `### Added\n\n- parent item\n\n  wrapped after blank\n  - nested child\n`;
+    const generated = `## 0.4.1 — 2026-12-18\n\n### Fixed\n\n- a fix\n`;
+    const merged = mergeUnreleased(generated, leftover);
+    expect(merged).toContain(
+      "- parent item\n\n  wrapped after blank\n  - nested child"
+    );
+  });
+
+  it("validateLeftoverUnreleased fails on prose and --dry-run matches before mutation", () => {
+    const changelog = `# Changelog\n\n## Unreleased\n\n### Added\n\nbad prose line\n`;
+    expect(() => validateLeftoverUnreleased(changelog)).toThrow(
+      /cannot be merged.*bad prose line/
+    );
+    const root = join(tmpdir(), "unrl-validate-");
+    const dir = mkdtempSync(root);
+    writeFileSync(join(dir, "CHANGELOG.md"), changelog);
+    const cli = spawnSync(
+      process.execPath,
+      [join(process.cwd(), "scripts/release-notes.mjs"), "--validate-unreleased"],
+      { cwd: dir, encoding: "utf8" }
+    );
+    expect(cli.status).not.toBe(0);
+    expect(cli.stderr).toMatch(/cannot be merged.*bad prose line/);
+
+    const repo = initRepo();
+    mkdirSync(join(repo, "scripts"));
+    copyFileSync(
+      join(process.cwd(), "scripts/prepare-release.sh"),
+      join(repo, "scripts/prepare-release.sh")
+    );
+    copyFileSync(
+      join(process.cwd(), "scripts/release-notes.mjs"),
+      join(repo, "scripts/release-notes.mjs")
+    );
+    writeFileSync(join(repo, "CHANGELOG.md"), changelog);
+    writeFileSync(
+      join(repo, "package.json"),
+      JSON.stringify({ name: "unrl-fixture", version: "0.1.0" })
+    );
+    writeFileSync(join(repo, "package-lock.json"), "{}\n");
+    git(repo, ["add", "CHANGELOG.md", "package.json", "package-lock.json"]);
+    git(repo, ["commit", "-m", "init"]);
+    git(repo, ["tag", "-a", "v0.1.0", "-m", "v0.1.0"]);
+    git(repo, ["remote", "add", "origin", repo]);
+    const pkgBefore = readFileSync(join(repo, "package.json"), "utf8");
+    const dry = spawnSync("bash", ["scripts/prepare-release.sh", "--dry-run"], {
+      cwd: repo,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        DRY_RUN: "1",
+        INPUT_VERSION: "0.1.1",
+        GITHUB_REPOSITORY: "",
+        GITHUB_OUTPUT: "",
+      },
+    });
+    expect(dry.status).not.toBe(0);
+    expect(`${dry.stderr}${dry.stdout}`).toMatch(/cannot be merged.*bad prose line/);
+    expect(readFileSync(join(repo, "package.json"), "utf8")).toBe(pkgBefore);
   });
 });
 
@@ -273,5 +389,40 @@ describe("range", () => {
   it("parses ISO Z", () => {
     const dt = parseIso("2026-10-26T08:52:13Z");
     expect(dt.toISOString()).toBe("2026-10-26T08:52:13.000Z");
+  });
+});
+
+describe("supersede filter", () => {
+  it("closes only same-repo lower-version chore/release-v* PRs", async () => {
+    const { supersededPrNumbers } = await import(
+      "./filter-superseded-release-prs.mjs"
+    );
+    expect(
+      supersededPrNumbers(
+        [
+          {
+            number: 1,
+            headRefName: "chore/release-v0.3.0",
+            isCrossRepository: false,
+          },
+          {
+            number: 2,
+            headRefName: "chore/release-v0.5.0",
+            isCrossRepository: false,
+          },
+          {
+            number: 3,
+            headRefName: "chore/release-v0.4.0",
+            isCrossRepository: true,
+          },
+          {
+            number: 4,
+            headRefName: "feat/other",
+            isCrossRepository: false,
+          },
+        ],
+        "0.4.1"
+      )
+    ).toEqual(["1"]);
   });
 });

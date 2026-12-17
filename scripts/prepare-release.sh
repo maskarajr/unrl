@@ -15,6 +15,11 @@ if ! command -v node >/dev/null 2>&1; then
   echo "error: node is required" >&2
   exit 1
 fi
+
+# CHANGELOG-only: fail leftover Unreleased prose before tag resolution or npm version.
+# Dry-run uses the same check so it fails identically without writes.
+node scripts/release-notes.mjs --validate-unreleased
+
 if ! command -v npm >/dev/null 2>&1; then
   echo "error: npm is required" >&2
   exit 1
@@ -86,8 +91,8 @@ if grep -q '^- ' "$SECTION"; then
 fi
 HAS_UNRELEASED=0
 if grep -q '^## Unreleased' CHANGELOG.md; then
-  # leftover Unreleased with at least one bullet
-  if awk '/^## Unreleased/{p=1;next} /^## /{p=0} p && /^- /{found=1} END{exit found?0:1}' CHANGELOG.md; then
+  # leftover Unreleased with at least one bullet (-, *, or +)
+  if awk '/^## Unreleased/{p=1;next} /^## /{p=0} p && /^[-*+] /{found=1} END{exit found?0:1}' CHANGELOG.md; then
     HAS_UNRELEASED=1
   fi
 fi
@@ -114,8 +119,10 @@ npm version --no-git-tag-version "$VERSION"
 node scripts/release-notes.mjs --apply "$VERSION"
 
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-  printf 'version=%s\n' "$VERSION" >>"$GITHUB_OUTPUT"
-  printf 'tag=%s\n' "$TAG" >>"$GITHUB_OUTPUT"
-  printf 'branch=%s\n' "chore/release-v${VERSION}" >>"$GITHUB_OUTPUT"
+  {
+    printf 'version=%s\n' "$VERSION"
+    printf 'tag=%s\n' "$TAG"
+    printf 'branch=%s\n' "chore/release-v${VERSION}"
+  } >>"$GITHUB_OUTPUT"
 fi
 printf 'version=%s\ntag=%s\nbranch=chore/release-v%s\n' "$VERSION" "$TAG" "$VERSION"
