@@ -3,6 +3,12 @@
 All notable changes to `@maskarajr/unrl` are listed here.
 GitHub Releases use the same sections per tag (`vX.Y.Z`).
 
+## Unreleased
+
+### Added
+
+- `UNRL.reverseResolveAll(address)` — every reverse hit across resolvers as `{ name, resolver }[]` (ENS → Base Names → Unstoppable; SNS for Solana). Duplicate `(name, resolver)` pairs are dropped. Empty array on a miss. `reverseResolve` is unchanged (still joins hits).
+
 ## 0.3.0 — 2026-11-29
 
 ### Added

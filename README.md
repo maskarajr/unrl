@@ -48,6 +48,10 @@ await unrl.reverseResolve("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045");
 // { name: "vitalik.eth", resolver: "ens" }
 // extra EVM hits: "foo.eth, foo.base.eth" / "ens, basenames"
 
+await unrl.reverseResolveAll("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045");
+// [{ name: "vitalik.eth", resolver: "ens" }, { name: "foo.base.eth", resolver: "basenames" }, …]
+// miss → []
+
 await unrl.reverseResolve("Fw1ETanDZafof7xEULsnq9UY6o71Tpds89tNwPkWLb1v");
 // { name: "couponvault.sol", resolver: "sns" }
 
