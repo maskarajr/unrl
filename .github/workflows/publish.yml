@@ -2,51 +2,38 @@ name: Publish
 
 on:
   push:
-    branches: [main]
-    # package.json is the version-bump signal. Include this workflow so the
-    # first landing of auto-release still runs when package.json already
-    # matches main (0.1.1). Later workflow-only pushes are idempotent.
-    paths:
-      - package.json
-      - .github/workflows/publish.yml
-  workflow_dispatch:
-    inputs:
-      dry_run:
-        description: Test and extract notes only — no tag, release, or npm
-        type: boolean
-        default: false
+    tags:
+      - "v*.*.*"
 
 concurrency:
-  group: publish
+  group: publish-${{ github.ref }}
   cancel-in-progress: false
 
 # Filename must stay publish.yml — npm trusted publishing is bound to it.
 # https://docs.npmjs.com/trusted-publishers/
-permissions:
-  contents: write
-  id-token: write
-  packages: write
+permissions: {}
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
       id-token: write
       packages: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
         with:
-          persist-credentials: true
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org
 
-      - name: Skip if this version is already fully released
+      - name: Gate tag, changelog, and existing publishes
         id: gate
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -55,7 +42,7 @@ jobs:
 
       - name: Already released
         if: steps.gate.outputs.skip_all == 'true'
-        run: echo "v${{ steps.gate.outputs.version }} already tagged and published; nothing to do"
+        run: echo "$RELEASE_TAG already published; nothing to do"
 
       - if: steps.gate.outputs.skip_all != 'true'
         run: npm ci
@@ -66,41 +53,30 @@ jobs:
 
       - name: Extract changelog notes
         if: steps.gate.outputs.skip_all != 'true'
-        run: node scripts/extract-changelog.mjs "${{ steps.gate.outputs.version }}"
-
-      - name: Create tag
-        if: >-
-          steps.gate.outputs.skip_all != 'true'
-          && steps.gate.outputs.need_tag == 'true'
-          && github.event.inputs.dry_run != 'true'
-        run: |
-          git tag "${{ steps.gate.outputs.tag }}"
-          git push origin "${{ steps.gate.outputs.tag }}"
+        env:
+          VERSION: ${{ steps.gate.outputs.version }}
+        run: node scripts/extract-changelog.mjs "$VERSION"
 
       - name: GitHub Release
         if: >-
           steps.gate.outputs.skip_all != 'true'
           && steps.gate.outputs.need_release == 'true'
-          && github.event.inputs.dry_run != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: >
-          gh release create "${{ steps.gate.outputs.tag }}"
-          --title "${{ steps.gate.outputs.version }}"
-          -F RELEASE_NOTES.md
+          TAG: ${{ steps.gate.outputs.tag }}
+          TITLE: ${{ steps.gate.outputs.version }}
+        run: gh release create "$TAG" --title "$TITLE" -F RELEASE_NOTES.md
 
       - name: Publish to npmjs
         if: >-
           steps.gate.outputs.skip_all != 'true'
           && steps.gate.outputs.need_npm == 'true'
-          && github.event.inputs.dry_run != 'true'
         run: node scripts/npm-publish.mjs
 
       - name: Publish to GitHub Packages
         if: >-
           steps.gate.outputs.skip_all != 'true'
           && steps.gate.outputs.need_ghpkg == 'true'
-          && github.event.inputs.dry_run != 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

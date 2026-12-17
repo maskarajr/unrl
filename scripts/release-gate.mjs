@@ -44,6 +44,49 @@ export function sleepSync(ms) {
  *   sleep?: (ms: number) => void,
  * }} opts
  */
+export function assertReleaseTag(tag, version, changelog) {
+  if (!tag) {
+    throw new Error("error: no tag (pass vX.Y.Z or set RELEASE_TAG)");
+  }
+  if (!/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(tag)) {
+    throw new Error(`error: tag must be vMAJOR.MINOR.PATCH, got: ${tag}`);
+  }
+  if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(version)) {
+    throw new Error(`error: package.json version must be X.Y.Z, got: ${version}`);
+  }
+  if (tag !== `v${version}`) {
+    throw new Error(
+      `error: tag ${tag} does not match package.json version ${version}`
+    );
+  }
+  const heading = `## ${version} —`;
+  const start = changelog.indexOf(heading);
+  if (start < 0) {
+    throw new Error(`error: CHANGELOG.md has no heading "${heading}"`);
+  }
+  const fromHeading = changelog.slice(start);
+  const next = fromHeading.indexOf("\n## ", 1);
+  const notes = (next === -1 ? fromHeading : fromHeading.slice(0, next)).trim();
+  const nl = notes.indexOf("\n");
+  const body = (nl === -1 ? "" : notes.slice(nl + 1)).trim();
+  if (!body) {
+    throw new Error(`error: CHANGELOG.md section for ${version} is empty`);
+  }
+}
+
+export function gateNeeds({
+  npm_exists,
+  ghpkg_exists,
+  ghpkg_checked,
+  release_exists,
+}) {
+  const need_release = !release_exists;
+  const need_npm = !npm_exists;
+  const need_ghpkg = ghpkg_checked ? !ghpkg_exists : !npm_exists;
+  const skip_all = !need_release && !need_npm && !need_ghpkg;
+  return { need_release, need_npm, need_ghpkg, skip_all };
+}
+
 export function resolveNpmjsExists({
   run: runFn,
   spec,
@@ -74,22 +117,20 @@ export function resolveNpmjsExists({
 }
 
 function main() {
-  const version = process.argv[2] ?? pkg.version;
-  const tag = `v${version}`;
+  const version = pkg.version;
+  const tag =
+    process.argv[2] ||
+    process.env.RELEASE_TAG ||
+    process.env.GITHUB_REF_NAME ||
+    "";
+  const changelog = readFileSync("CHANGELOG.md", "utf8");
+  try {
+    assertReleaseTag(tag, version, changelog);
+  } catch (e) {
+    process.stderr.write(`${e.message}\n`);
+    process.exit(1);
+  }
   const spec = `${pkg.name}@${version}`;
-
-  const tagR = run("git", [
-    "ls-remote",
-    "--exit-code",
-    "--tags",
-    "origin",
-    `refs/tags/${tag}`,
-  ]);
-  let tag_exists;
-  // git ls-remote --exit-code: 0 match, 2 no match, 1 other error
-  if (tagR.status === 0) tag_exists = true;
-  else if (tagR.status === 2) tag_exists = false;
-  else fail("git ls-remote", tagR);
 
   const npmjsDir = mkdtempSync(join(tmpdir(), "npmjs-"));
   const npmjsCfg = join(npmjsDir, "npmrc");
@@ -141,21 +182,20 @@ function main() {
     }
   }
 
-  const need_tag = !tag_exists;
-  const need_release = !release_exists;
-  const need_npm = !npm_exists;
-  const need_ghpkg = ghpkg_checked ? !ghpkg_exists : !npm_exists;
-  const skip_all = !need_tag && !need_release && !need_npm && !need_ghpkg;
-
-  const rows = {
-    version,
-    tag,
-    tag_exists,
+  const { need_release, need_npm, need_ghpkg, skip_all } = gateNeeds({
     npm_exists,
     ghpkg_exists,
     ghpkg_checked,
     release_exists,
-    need_tag,
+  });
+
+  const rows = {
+    version,
+    tag,
+    npm_exists,
+    ghpkg_exists,
+    ghpkg_checked,
+    release_exists,
     need_release,
     need_npm,
     need_ghpkg,

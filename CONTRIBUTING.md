@@ -12,7 +12,7 @@ npm run build
 
 ## Branches
 
-**Maintainers** push to `main`. That is the production branch and the release source.
+**Maintainers** push to `main`. That is the production branch. Releases are tagged on `main` after a prepare PR (see **Release** below).
 
 **Everyone else:** work on a **feature branch**, then open a PR **into `main`**. Do not push to `main`.
 
@@ -40,6 +40,15 @@ Switch back with `git checkout main`.
 
 - Keep the SDK thin: TLD routing, not profiles/avatars/L2 pickers
 - Offline tests in `src/**/*.test.ts` for behavior changes
-- Add a `CHANGELOG.md` entry under **Unreleased** when the PR changes shipped behavior
-- Release PRs: bump version (`npm version X --no-git-tag-version`) and move **Unreleased** to a `## X.Y.Z — date` section. Merging to `main` releases it.
+- Add a `CHANGELOG.md` entry under **Unreleased** when the PR changes shipped behavior (optional; Prepare release also groups merged PR titles)
 - Do not commit `.env`, `dist/`, or `test/`
+
+## Release
+
+Merging a version bump does **not** publish. Publish runs on an annotated tag.
+
+1. On `main`, run **Actions → Prepare release** (`workflow_dispatch`). Leave `version` empty to bump from Conventional Commit types of PRs merged since the last `v*` tag (`!` / `BREAKING` → major, but `0.x` stays minor; `feat` → minor; else patch), or pass `X.Y.Z`. That job bumps `package.json` / `package-lock.json`, writes a dated `## X.Y.Z — YYYY-MM-DD` CHANGELOG section (Added / Fixed / Changed / Deprecated), opens or updates `chore/release-vX.Y.Z`, and dispatches CI on that branch.
+2. Review and merge the release PR into `main`.
+3. On the merge commit, push `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`. `publish.yml` runs on `v*.*.*` tags (npm provenance, GitHub Packages, GitHub Release). Re-runs are idempotent if that version already exists.
+
+Do not push tags from a branch other than `main`. Do not bump the version on a feature PR.

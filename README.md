@@ -132,4 +132,4 @@ MIT
 
 - [example](examples/resolve-names.ts)
 - [changelog](CHANGELOG.md) — per-version notes; GitHub Releases copy the same
-- [contributing](CONTRIBUTING.md) — PRs from a feature branch into `main`
+- [contributing](CONTRIBUTING.md) — PRs from a feature branch into `main`; release is Prepare release → merge PR → push `vX.Y.Z`
