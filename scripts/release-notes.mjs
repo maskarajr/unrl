@@ -398,7 +398,19 @@ function parseGroups(body) {
       current = h[1].trim();
       continue;
     }
-    if (/^- /.test(line)) bullets.push(line.trim());
+    if (!line.trim()) continue;
+    if (/^## /.test(line)) continue;
+    if (/^- /.test(line)) {
+      bullets.push(line.trimEnd());
+      continue;
+    }
+    if (/^[ \t]/.test(line) && bullets.length) {
+      bullets[bullets.length - 1] += `\n${line.trimEnd()}`;
+      continue;
+    }
+    die(
+      `error: CHANGELOG Unreleased line cannot be merged (need - bullet, indented continuation, or ### heading): ${line}`
+    );
   }
   flush();
   return groups;
@@ -429,26 +441,24 @@ export function mergeUnreleased(generated, leftover) {
   return `${lines.join("\n").trimEnd()}\n`;
 }
 
+/** Split from the first ## heading: leftover Unreleased body + remainder. */
+function splitUnreleased(fromFirstHeading) {
+  const unrel = fromFirstHeading.match(/^## Unreleased[ \t]*\n/);
+  if (!unrel) return { leftover: "", rest: fromFirstHeading };
+  const after = fromFirstHeading.slice(unrel[0].length);
+  const nxt = after.search(/^## /m);
+  if (nxt >= 0) {
+    return { leftover: after.slice(0, nxt).trim(), rest: after.slice(nxt) };
+  }
+  return { leftover: after.trim(), rest: "" };
+}
+
 export function spliceChangelog(text, generatedSection) {
   const headerEnd = text.search(/^## /m);
   if (headerEnd < 0) die("error: CHANGELOG.md has no ## heading");
   const header = text.slice(0, headerEnd);
-  let rest = text.slice(headerEnd);
-  let unreleased = "";
-  const unrel = rest.match(/^## Unreleased[ \t]*\n/);
-  if (unrel) {
-    const after = rest.slice(unrel[0].length);
-    const nxt = after.search(/^## /m);
-    if (nxt >= 0) {
-      unreleased = after.slice(0, nxt);
-      rest = after.slice(nxt);
-    } else {
-      unreleased = after;
-      rest = "";
-    }
-  }
+  const { leftover, rest } = splitUnreleased(text.slice(headerEnd));
   let generated = generatedSection.trim() + "\n";
-  const leftover = unreleased.trim();
   if (leftover) generated = mergeUnreleased(generated, leftover);
   const mid = generated.endsWith("\n") ? generated : `${generated}\n`;
   const tail = rest.replace(/^\n+/, "");
@@ -463,8 +473,9 @@ export function sectionHasBullets(section) {
 }
 
 export function readLeftoverUnreleased(text) {
-  const m = text.match(/^## Unreleased[ \t]*\n([\s\S]*?)(?=^## |\z)/m);
-  return m ? m[1].trim() : "";
+  const headerEnd = text.search(/^## /m);
+  if (headerEnd < 0) return "";
+  return splitUnreleased(text.slice(headerEnd)).leftover;
 }
 
 async function main(argv) {

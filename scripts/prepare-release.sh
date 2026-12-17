@@ -114,8 +114,10 @@ npm version --no-git-tag-version "$VERSION"
 node scripts/release-notes.mjs --apply "$VERSION"
 
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-  printf 'version=%s\n' "$VERSION" >>"$GITHUB_OUTPUT"
-  printf 'tag=%s\n' "$TAG" >>"$GITHUB_OUTPUT"
-  printf 'branch=%s\n' "chore/release-v${VERSION}" >>"$GITHUB_OUTPUT"
+  {
+    printf 'version=%s\n' "$VERSION"
+    printf 'tag=%s\n' "$TAG"
+    printf 'branch=%s\n' "chore/release-v${VERSION}"
+  } >>"$GITHUB_OUTPUT"
 fi
 printf 'version=%s\ntag=%s\nbranch=chore/release-v%s\n' "$VERSION" "$TAG" "$VERSION"

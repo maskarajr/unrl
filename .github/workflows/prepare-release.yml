@@ -30,13 +30,13 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: true
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
 
@@ -71,6 +71,12 @@ jobs:
           fi
           git commit -m "chore(release): ${TAG}"
           git push --force-with-lease origin "HEAD:refs/heads/${BRANCH}"
+          while IFS= read -r num; do
+            [[ -z "$num" ]] && continue
+            gh pr comment "$num" --body "Superseded by ${TAG} (${BRANCH})."
+            gh pr close "$num"
+          done < <(gh pr list --base main --state open --json number,headRefName --jq \
+            ".[] | select(.headRefName | startswith(\"chore/release-v\")) | select(.headRefName != \"${BRANCH}\") | .number")
           existing="$(gh pr list --base main --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
           body="$(printf '%s\n' \
             '## Why' \

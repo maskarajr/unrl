@@ -12,6 +12,8 @@ import {
   parseIso,
   previousTag,
   renderSection,
+  mergeUnreleased,
+  readLeftoverUnreleased,
   spliceChangelog,
   stripConv,
   tagOnFirstParent,
@@ -134,6 +136,41 @@ describe("grouping", () => {
     expect(next).toContain("- a fix");
     expect(next).not.toMatch(/^## Unreleased/m);
     expect(next).toContain("## 0.4.0 — 2026-12-17");
+  });
+
+  it("readLeftoverUnreleased keeps body when Unreleased is last and contains z", () => {
+    const changelog = `# Changelog\n\n## Unreleased\n\n### Added\n\n- zero-copy zigzag\n`;
+    expect(readLeftoverUnreleased(changelog)).toBe(
+      "### Added\n\n- zero-copy zigzag"
+    );
+  });
+
+  it("readLeftoverUnreleased does not stop at z before the next ## section", () => {
+    const changelog = `# Changelog\n\n## Unreleased\n\n### Added\n\n- zero-copy zigzag\n\n## 0.4.0 — 2026-12-17\n\n- old\n`;
+    expect(readLeftoverUnreleased(changelog)).toBe(
+      "### Added\n\n- zero-copy zigzag"
+    );
+  });
+
+  it("preserves indented sub-bullets and wrapped continuation lines", () => {
+    const leftover = `### Added\n\n- parent item\n  wrapped continuation\n  - nested child\n    nested wrap\n`;
+    const generated = `## 0.4.1 — 2026-12-18\n\n### Fixed\n\n- a fix\n`;
+    const merged = mergeUnreleased(generated, leftover);
+    expect(merged).toContain("- a fix");
+    expect(merged).toContain("- parent item\n  wrapped continuation\n  - nested child\n    nested wrap");
+    const changelog = `# Changelog\n\n## Unreleased\n\n${leftover}\n## 0.4.0 — 2026-12-17\n\n- old\n`;
+    const next = spliceChangelog(changelog, generated);
+    expect(next).toContain("  - nested child");
+    expect(next).toContain("  wrapped continuation");
+  });
+
+  it("fails loudly on non-bullet Unreleased prose", () => {
+    expect(() =>
+      mergeUnreleased(
+        "## 0.4.1 — 2026-12-18\n\n### Fixed\n\n- a fix\n",
+        "### Added\n\nthis paragraph is not a bullet\n"
+      )
+    ).toThrow(/cannot be merged.*this paragraph is not a bullet/);
   });
 });
 
