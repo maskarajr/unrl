@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   NPM_VIEW_RETRY_ATTEMPTS,
   NPM_VIEW_RETRY_DELAY_MS,
+  assertReleaseTag,
+  gateNeeds,
   resolveNpmjsExists,
 } from "./release-gate.mjs";
 
@@ -107,5 +109,60 @@ describe("resolveNpmjsExists retry", () => {
         },
       })
     ).toThrow(/npm view npmjs failed/);
+  });
+});
+
+describe("assertReleaseTag", () => {
+  const changelog = `# Changelog\n\n## 0.4.0 — 2026-12-17\n\n### Added\n\n- notes\n`;
+
+  it("accepts matching tag and changelog section", () => {
+    expect(() => assertReleaseTag("v0.4.0", "0.4.0", changelog)).not.toThrow();
+  });
+
+  it("rejects tag / package.json mismatch", () => {
+    expect(() => assertReleaseTag("v0.4.1", "0.4.0", changelog)).toThrow(
+      /does not match package.json version 0.4.0/
+    );
+  });
+
+  it("rejects missing changelog section", () => {
+    expect(() => assertReleaseTag("v0.4.0", "0.4.0", "# Changelog\n")).toThrow(
+      /no heading/
+    );
+  });
+
+  it("rejects empty changelog section", () => {
+    expect(() =>
+      assertReleaseTag("v0.4.0", "0.4.0", "## 0.4.0 — 2026-12-17\n\n## 0.3.0 — x\n\n- y\n")
+    ).toThrow(/empty/);
+  });
+});
+
+describe("gateNeeds", () => {
+  it("skip_all when npm, ghpkg, and release exist (tag already pushed)", () => {
+    expect(
+      gateNeeds({
+        npm_exists: true,
+        ghpkg_exists: true,
+        ghpkg_checked: true,
+        release_exists: true,
+      })
+    ).toEqual({
+      need_release: false,
+      need_npm: false,
+      need_ghpkg: false,
+      skip_all: true,
+    });
+  });
+
+  it("does not skip when only the GitHub Release is missing", () => {
+    expect(
+      gateNeeds({
+        npm_exists: true,
+        ghpkg_exists: true,
+        ghpkg_checked: true,
+        release_exists: false,
+      }).skip_all
+    ).toBe(false);
   });
 });
