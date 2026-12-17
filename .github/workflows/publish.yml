@@ -37,7 +37,10 @@ jobs:
       - name: Require tagged commit on main
         run: |
           set -euo pipefail
-          git fetch --no-tags origin main:refs/remotes/origin/main
+          if ! git rev-parse --verify refs/remotes/origin/main >/dev/null 2>&1; then
+            echo "error: refs/remotes/origin/main is missing after checkout; refusing to publish" >&2
+            exit 1
+          fi
           if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
             echo "error: tag ${RELEASE_TAG} (${GITHUB_SHA}) is not an ancestor of origin/main; refusing to publish" >&2
             exit 1

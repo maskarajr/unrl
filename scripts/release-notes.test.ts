@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -17,6 +17,7 @@ import {
   spliceChangelog,
   stripConv,
   tagOnFirstParent,
+  validateLeftoverUnreleased,
 } from "./release-notes.mjs";
 
 function git(
@@ -172,6 +173,62 @@ describe("grouping", () => {
       )
     ).toThrow(/cannot be merged.*this paragraph is not a bullet/);
   });
+
+  it("normalizes * and + Unreleased bullets to - ", () => {
+    const leftover = `### Added\n\n* star item\n+ plus item\n`;
+    const generated = `## 0.4.1 — 2026-12-18\n\n### Fixed\n\n- a fix\n`;
+    const merged = mergeUnreleased(generated, leftover);
+    expect(merged).toContain("- star item");
+    expect(merged).toContain("- plus item");
+    expect(merged).not.toMatch(/^\* /m);
+    expect(merged).not.toMatch(/^\+ /m);
+  });
+
+  it("preserves blank lines inside multi-line bullets", () => {
+    const leftover = `### Added\n\n- parent item\n\n  wrapped after blank\n  - nested child\n`;
+    const generated = `## 0.4.1 — 2026-12-18\n\n### Fixed\n\n- a fix\n`;
+    const merged = mergeUnreleased(generated, leftover);
+    expect(merged).toContain(
+      "- parent item\n\n  wrapped after blank\n  - nested child"
+    );
+  });
+
+  it("validateLeftoverUnreleased fails on prose and --dry-run matches before mutation", () => {
+    const changelog = `# Changelog\n\n## Unreleased\n\n### Added\n\nbad prose line\n`;
+    expect(() => validateLeftoverUnreleased(changelog)).toThrow(
+      /cannot be merged.*bad prose line/
+    );
+    const root = join(tmpdir(), "unrl-validate-");
+    const dir = mkdtempSync(root);
+    writeFileSync(join(dir, "CHANGELOG.md"), changelog);
+    const cli = spawnSync(
+      process.execPath,
+      [join(process.cwd(), "scripts/release-notes.mjs"), "--validate-unreleased"],
+      { cwd: dir, encoding: "utf8" }
+    );
+    expect(cli.status).not.toBe(0);
+    expect(cli.stderr).toMatch(/cannot be merged.*bad prose line/);
+
+    const orig = readFileSync(join(process.cwd(), "CHANGELOG.md"), "utf8");
+    const pkg = readFileSync(join(process.cwd(), "package.json"), "utf8");
+    const lock = readFileSync(join(process.cwd(), "package-lock.json"), "utf8");
+    try {
+      writeFileSync(join(process.cwd(), "CHANGELOG.md"), changelog);
+      const dry = spawnSync("bash", ["scripts/prepare-release.sh", "--dry-run"], {
+        cwd: process.cwd(),
+        encoding: "utf8",
+        env: { ...process.env, DRY_RUN: "1" },
+      });
+      expect(dry.status).not.toBe(0);
+      expect(`${dry.stderr}${dry.stdout}`).toMatch(/cannot be merged.*bad prose line/);
+      expect(readFileSync(join(process.cwd(), "package.json"), "utf8")).toBe(pkg);
+      expect(readFileSync(join(process.cwd(), "package-lock.json"), "utf8")).toBe(
+        lock
+      );
+    } finally {
+      writeFileSync(join(process.cwd(), "CHANGELOG.md"), orig);
+    }
+  });
 });
 
 describe("range", () => {
@@ -310,5 +367,40 @@ describe("range", () => {
   it("parses ISO Z", () => {
     const dt = parseIso("2026-10-26T08:52:13Z");
     expect(dt.toISOString()).toBe("2026-10-26T08:52:13.000Z");
+  });
+});
+
+describe("supersede filter", () => {
+  it("closes only same-repo lower-version chore/release-v* PRs", async () => {
+    const { supersededPrNumbers } = await import(
+      "./filter-superseded-release-prs.mjs"
+    );
+    expect(
+      supersededPrNumbers(
+        [
+          {
+            number: 1,
+            headRefName: "chore/release-v0.3.0",
+            isCrossRepository: false,
+          },
+          {
+            number: 2,
+            headRefName: "chore/release-v0.5.0",
+            isCrossRepository: false,
+          },
+          {
+            number: 3,
+            headRefName: "chore/release-v0.4.0",
+            isCrossRepository: true,
+          },
+          {
+            number: 4,
+            headRefName: "feat/other",
+            isCrossRepository: false,
+          },
+        ],
+        "0.4.1"
+      )
+    ).toEqual(["1"]);
   });
 });

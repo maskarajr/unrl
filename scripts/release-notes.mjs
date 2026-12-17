@@ -387,7 +387,9 @@ function parseGroups(body) {
   const groups = [];
   let current = "Changed";
   let bullets = [];
+  let pendingBlanks = [];
   const flush = () => {
+    pendingBlanks = [];
     if (bullets.length) groups.push({ heading: current, bullets: [...bullets] });
     bullets = [];
   };
@@ -398,18 +400,29 @@ function parseGroups(body) {
       current = h[1].trim();
       continue;
     }
-    if (!line.trim()) continue;
-    if (/^## /.test(line)) continue;
-    if (/^- /.test(line)) {
-      bullets.push(line.trimEnd());
+    if (!line.trim()) {
+      if (bullets.length) pendingBlanks.push(line.trimEnd());
+      continue;
+    }
+    if (/^## /.test(line)) {
+      pendingBlanks = [];
+      continue;
+    }
+    if (/^[-*+] /.test(line)) {
+      pendingBlanks = [];
+      bullets.push(`- ${line.slice(2).trimEnd()}`);
       continue;
     }
     if (/^[ \t]/.test(line) && bullets.length) {
+      for (const blank of pendingBlanks) {
+        bullets[bullets.length - 1] += `\n${blank}`;
+      }
+      pendingBlanks = [];
       bullets[bullets.length - 1] += `\n${line.trimEnd()}`;
       continue;
     }
     die(
-      `error: CHANGELOG Unreleased line cannot be merged (need - bullet, indented continuation, or ### heading): ${line}`
+      `error: CHANGELOG Unreleased line cannot be merged (need -, *, or + bullet, indented continuation, or ### heading): ${line}`
     );
   }
   flush();
@@ -469,7 +482,12 @@ export function spliceChangelog(text, generatedSection) {
 }
 
 export function sectionHasBullets(section) {
-  return /^- /m.test(section);
+  return /^[-*+] /m.test(section);
+}
+
+export function validateLeftoverUnreleased(text) {
+  const leftover = readLeftoverUnreleased(text);
+  if (leftover) parseGroups(leftover);
 }
 
 export function readLeftoverUnreleased(text) {
@@ -482,6 +500,7 @@ async function main(argv) {
   const args = argv.slice(2);
   let preview = false;
   let bumpedOnly = false;
+  let validateUnreleased = false;
   let sectionVer = "";
   let applyVer = "";
   let head = process.env.RELEASE_NOTES_HEAD || "HEAD";
@@ -489,6 +508,7 @@ async function main(argv) {
     const a = args[i];
     if (a === "--preview") preview = true;
     else if (a === "--bumped-version") bumpedOnly = true;
+    else if (a === "--validate-unreleased") validateUnreleased = true;
     else if (a === "--section") {
       sectionVer = args[++i] || "";
     } else if (a === "--apply") {
@@ -497,12 +517,16 @@ async function main(argv) {
       head = args[++i] || head;
     } else if (a === "-h" || a === "--help") {
       process.stdout.write(
-        "usage: node scripts/release-notes.mjs [--bumped-version|--preview|--section X.Y.Z|--apply X.Y.Z] [--head REF]\n"
+        "usage: node scripts/release-notes.mjs [--bumped-version|--preview|--section X.Y.Z|--apply X.Y.Z|--validate-unreleased] [--head REF]\n"
       );
       return;
     } else {
       die(`error: unknown argument: ${a}`);
     }
+  }
+  if (validateUnreleased) {
+    validateLeftoverUnreleased(readFileSync("CHANGELOG.md", "utf8"));
+    return;
   }
   const entries = await collectEntries(head);
   let current = "0.0.0";

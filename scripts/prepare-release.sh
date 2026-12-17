@@ -86,11 +86,15 @@ if grep -q '^- ' "$SECTION"; then
 fi
 HAS_UNRELEASED=0
 if grep -q '^## Unreleased' CHANGELOG.md; then
-  # leftover Unreleased with at least one bullet
-  if awk '/^## Unreleased/{p=1;next} /^## /{p=0} p && /^- /{found=1} END{exit found?0:1}' CHANGELOG.md; then
+  # leftover Unreleased with at least one bullet (-, *, or +)
+  if awk '/^## Unreleased/{p=1;next} /^## /{p=0} p && /^[-*+] /{found=1} END{exit found?0:1}' CHANGELOG.md; then
     HAS_UNRELEASED=1
   fi
 fi
+
+# Fail on leftover Unreleased prose before npm version mutates package files.
+# Dry-run uses the same check so it fails identically without writes.
+node scripts/release-notes.mjs --validate-unreleased
 
 if [[ "$DRY" -eq 1 ]]; then
   printf 'version=%s\ntag=%s\nbranch=chore/release-v%s\n' "$VERSION" "$TAG" "$VERSION"
