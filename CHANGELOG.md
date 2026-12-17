@@ -3,6 +3,16 @@
 All notable changes to `@maskarajr/unrl` are listed here.
 GitHub Releases use the same sections per tag (`vX.Y.Z`).
 
+## 0.4.1 — 2026-12-17
+
+### Fixed
+
+- harden tag publish and changelog merge ([#17](https://github.com/maskarajr/unrl/pull/17)) by @maskarajr
+
+### Changed
+
+- prepare-release workflow and tag-triggered publish ([#16](https://github.com/maskarajr/unrl/pull/16)) by @maskarajr
+
 ## 0.4.0 — 2026-12-17
 
 ### Added
