@@ -128,7 +128,8 @@ label,
   gap: 0.55rem;
 }
 
-input {
+input,
+textarea {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -140,7 +141,14 @@ input {
   padding: 0.7rem 0.8rem;
 }
 
+textarea {
+  min-height: 8.5rem;
+  resize: vertical;
+  line-height: 1.5;
+}
+
 #submit,
+#bulk-submit,
 .copy {
   border: 0;
   border-radius: 10px;
@@ -154,6 +162,7 @@ input {
 }
 
 #submit:disabled,
+#bulk-submit:disabled,
 .copy:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -275,6 +284,74 @@ code {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.bulk-actions {
+  margin: 0.55rem 0 0;
+}
+
+.bulk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.bulk-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.bulk-note {
+  margin: 0 0 0.55rem;
+  color: var(--warn);
+  font-size: 0.82rem;
+}
+
+.bulk-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.bulk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+}
+
+.bulk-table th,
+.bulk-table td {
+  text-align: left;
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.bulk-table th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.72rem;
+  text-transform: lowercase;
+}
+
+.bulk-table tr.miss {
+  background: #241c12;
+}
+
+.bulk-table tr.miss td.status {
+  color: var(--warn);
+}
+
+.bulk-table tr.error-row {
+  background: #2a1410;
+}
+
+.bulk-table tr.error-row td.status {
+  color: var(--danger);
 }
 
 @media (max-width: 560px) {
