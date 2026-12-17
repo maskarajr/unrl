@@ -20,6 +20,24 @@ Install: [`@maskarajr/unrl`](https://www.npmjs.com/package/@maskarajr/unrl) (uns
 | `.base` | Base Names as `*.base.eth` on L1 | EVM |
 | Unstoppable UNS/POL set (e.g. `.crypto` `.x` `.zil` `.bitcoin` `.anime` `.go`) | Unstoppable (Polygon ProxyReader, Ethereum fallback; optional API key). Source: [supported_tlds](https://api.unstoppabledomains.com/resolve/supported_tlds) filtered to `namingService === "UNS"` and `registrationBlockchain === "POL"` (not `udtest`, not DNS/ICANN, not BASE/SOL/SONIC). | EVM |
 
+## CLI
+
+```bash
+npx @maskarajr/unrl vitalik.eth
+# 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045
+
+npx @maskarajr/unrl --json vitalik.eth
+# {"address":"0xd8dA…","resolver":"ens"}
+
+npx @maskarajr/unrl --reverse 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045
+# vitalik.eth
+
+echo -e "vitalik.eth\nnick.eth" | npx @maskarajr/unrl
+# vitalik.eth	0xd8dA…	ens
+```
+
+`--json` prints the SDK result (`{ address, resolver }` or `{ name, resolver }`; a piped batch is a JSON array). Exit `0` if every name resolved, `1` if any miss, `2` on usage errors. Optional `--rpc chain=url` (`ethereum`, `base`, `polygon`, `solana`).
+
 ## Install
 
 ```bash
