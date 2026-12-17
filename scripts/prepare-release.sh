@@ -15,6 +15,11 @@ if ! command -v node >/dev/null 2>&1; then
   echo "error: node is required" >&2
   exit 1
 fi
+
+# CHANGELOG-only: fail leftover Unreleased prose before tag resolution or npm version.
+# Dry-run uses the same check so it fails identically without writes.
+node scripts/release-notes.mjs --validate-unreleased
+
 if ! command -v npm >/dev/null 2>&1; then
   echo "error: npm is required" >&2
   exit 1
@@ -91,10 +96,6 @@ if grep -q '^## Unreleased' CHANGELOG.md; then
     HAS_UNRELEASED=1
   fi
 fi
-
-# Fail on leftover Unreleased prose before npm version mutates package files.
-# Dry-run uses the same check so it fails identically without writes.
-node scripts/release-notes.mjs --validate-unreleased
 
 if [[ "$DRY" -eq 1 ]]; then
   printf 'version=%s\ntag=%s\nbranch=chore/release-v%s\n' "$VERSION" "$TAG" "$VERSION"

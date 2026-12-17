@@ -1,4 +1,10 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -209,25 +215,41 @@ describe("grouping", () => {
     expect(cli.status).not.toBe(0);
     expect(cli.stderr).toMatch(/cannot be merged.*bad prose line/);
 
-    const orig = readFileSync(join(process.cwd(), "CHANGELOG.md"), "utf8");
-    const pkg = readFileSync(join(process.cwd(), "package.json"), "utf8");
-    const lock = readFileSync(join(process.cwd(), "package-lock.json"), "utf8");
-    try {
-      writeFileSync(join(process.cwd(), "CHANGELOG.md"), changelog);
-      const dry = spawnSync("bash", ["scripts/prepare-release.sh", "--dry-run"], {
-        cwd: process.cwd(),
-        encoding: "utf8",
-        env: { ...process.env, DRY_RUN: "1" },
-      });
-      expect(dry.status).not.toBe(0);
-      expect(`${dry.stderr}${dry.stdout}`).toMatch(/cannot be merged.*bad prose line/);
-      expect(readFileSync(join(process.cwd(), "package.json"), "utf8")).toBe(pkg);
-      expect(readFileSync(join(process.cwd(), "package-lock.json"), "utf8")).toBe(
-        lock
-      );
-    } finally {
-      writeFileSync(join(process.cwd(), "CHANGELOG.md"), orig);
-    }
+    const repo = initRepo();
+    mkdirSync(join(repo, "scripts"));
+    copyFileSync(
+      join(process.cwd(), "scripts/prepare-release.sh"),
+      join(repo, "scripts/prepare-release.sh")
+    );
+    copyFileSync(
+      join(process.cwd(), "scripts/release-notes.mjs"),
+      join(repo, "scripts/release-notes.mjs")
+    );
+    writeFileSync(join(repo, "CHANGELOG.md"), changelog);
+    writeFileSync(
+      join(repo, "package.json"),
+      JSON.stringify({ name: "unrl-fixture", version: "0.1.0" })
+    );
+    writeFileSync(join(repo, "package-lock.json"), "{}\n");
+    git(repo, ["add", "CHANGELOG.md", "package.json", "package-lock.json"]);
+    git(repo, ["commit", "-m", "init"]);
+    git(repo, ["tag", "-a", "v0.1.0", "-m", "v0.1.0"]);
+    git(repo, ["remote", "add", "origin", repo]);
+    const pkgBefore = readFileSync(join(repo, "package.json"), "utf8");
+    const dry = spawnSync("bash", ["scripts/prepare-release.sh", "--dry-run"], {
+      cwd: repo,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        DRY_RUN: "1",
+        INPUT_VERSION: "0.1.1",
+        GITHUB_REPOSITORY: "",
+        GITHUB_OUTPUT: "",
+      },
+    });
+    expect(dry.status).not.toBe(0);
+    expect(`${dry.stderr}${dry.stdout}`).toMatch(/cannot be merged.*bad prose line/);
+    expect(readFileSync(join(repo, "package.json"), "utf8")).toBe(pkgBefore);
   });
 });
 
