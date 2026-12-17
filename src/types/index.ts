@@ -32,6 +32,15 @@ export interface ReverseResolvedName {
   resolver: string | null;
 }
 
+/** One name from `reverseResolveAll`. Resolver is always a known module. */
+export interface ReverseResolvedHit {
+  name: string;
+  resolver: ResolverName;
+}
+
+/** Reserved for future reverse-all options. Currently unused. */
+export type ReverseResolveAllOptions = Record<string, never>;
+
 /** Resolver + cache payload. Not part of the public result. */
 export interface ResolverForwardResult extends ResolvedName {
   name: string;

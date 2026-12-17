@@ -7,7 +7,9 @@ import type {
   CheckName,
   IResolver,
   ResolvedName,
+  ReverseResolvedHit,
   ReverseResolvedName,
+  ReverseResolveAllOptions,
   ResolverConfig,
   ResolverForwardResult,
   ResolverName,
@@ -15,7 +17,7 @@ import type {
   SupportedTLD,
 } from "./types";
 import { isSolanaAddress } from "./utils/address";
-import { joinReverseHits } from "./utils/reverse";
+import { joinReverseHits, listReverseHits } from "./utils/reverse";
 import { extractTLD, hasNameAndTld, isSupportedTLD } from "./utils/tld";
 import { resolveChainRpcUrls } from "./rpc-urls";
 
@@ -117,36 +119,57 @@ export class UNRL {
       resolver: null,
     };
 
-    const solanaAddress = address.trim();
-    if (isSolanaAddress(solanaAddress)) {
-      const cacheKey = `rev:${solanaAddress}`;
-      if (!this.noCache) {
-        const cached = this.reverseCache.get(cacheKey);
-        if (cached) return publicReverse(cached);
-      }
-
-      const sns = this.resolvers.get("sol");
-      if (!sns?.reverseResolve) return empty;
-
-      const hit = await sns.reverseResolve(solanaAddress);
-      if (!hit.name) return empty;
-
-      if (!this.noCache) {
-        this.reverseCache.set(cacheKey, hit, this.cacheTtl);
-      }
-      return publicReverse(hit);
-    }
-
-    const normalized = address.toLowerCase().trim();
-    const cacheKey = `rev:${normalized}`;
-
-    if (!this.noCache) {
+    const cacheKey = reverseCacheKey(address);
+    if (cacheKey && !this.noCache) {
       const cached = this.reverseCache.get(cacheKey);
       if (cached) return publicReverse(cached);
     }
 
+    const hits = await this.collectReverseHits(address);
+    const joined = joinReverseHits(address, hits, (name) =>
+      this.whichResolver(name)
+    );
+
+    if (!joined.name) return empty;
+
+    if (cacheKey && !this.noCache) {
+      this.reverseCache.set(cacheKey, joined, this.cacheTtl);
+    }
+    return publicReverse(joined);
+  }
+
+  /**
+   * Reverse resolve a wallet address to every name each resolver returns.
+   * Same lookup order as `reverseResolve` (ENS, Base Names, Unstoppable; SNS for Solana).
+   * Duplicate `(name, resolver)` pairs are dropped. Misses are an empty array.
+   *
+   * @example
+   * await unrl.reverseResolveAll("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045");
+   * // → [{ name: "vitalik.eth", resolver: "ens" }, …]
+   */
+  async reverseResolveAll(
+    address: string,
+    opts?: ReverseResolveAllOptions
+  ): Promise<ReverseResolvedHit[]> {
+    void opts;
+    const hits = await this.collectReverseHits(address);
+    return listReverseHits(hits, (name) => this.whichResolver(name));
+  }
+
+  private async collectReverseHits(
+    address: string
+  ): Promise<ResolverReverseResult[]> {
+    const solanaAddress = address.trim();
+    if (isSolanaAddress(solanaAddress)) {
+      const sns = this.resolvers.get("sol");
+      if (!sns?.reverseResolve) return [];
+      const hit = await sns.reverseResolve(solanaAddress);
+      return hit.name ? [hit] : [];
+    }
+
+    const normalized = address.toLowerCase().trim();
     if (!/^0x[0-9a-fA-F]{40}$/.test(normalized)) {
-      return empty;
+      return [];
     }
 
     const byName = new Map<ResolverName, IResolver>();
@@ -155,26 +178,15 @@ export class UNRL {
     }
 
     const evmOrder = ["ens", "basenames", "unstoppable"] as const;
-    const hits = await Promise.all(
+    return Promise.all(
       evmOrder.map(async (resolverName) => {
         const resolver = byName.get(resolverName);
         if (!resolver?.reverseResolve) {
-          return { address, name: null, resolver: resolverName };
+          return { address: normalized, name: null, resolver: resolverName };
         }
-        return resolver.reverseResolve(address);
+        return resolver.reverseResolve(normalized);
       })
     );
-
-    const joined = joinReverseHits(address, hits, (name) =>
-      this.whichResolver(name)
-    );
-
-    if (!joined.name) return empty;
-
-    if (!this.noCache) {
-      this.reverseCache.set(cacheKey, joined, this.cacheTtl);
-    }
-    return publicReverse(joined);
   }
 
   /**
@@ -201,4 +213,12 @@ export class UNRL {
     this.cache.clear();
     this.reverseCache.clear();
   }
+}
+
+function reverseCacheKey(address: string): string | null {
+  const trimmed = address.trim();
+  if (isSolanaAddress(trimmed)) return `rev:${trimmed}`;
+  const normalized = address.toLowerCase().trim();
+  if (/^0x[0-9a-fA-F]{40}$/.test(normalized)) return `rev:${normalized}`;
+  return null;
 }

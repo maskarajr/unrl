@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { joinReverseHits } from "./reverse";
+import { joinReverseHits, listReverseHits } from "./reverse";
 import type { ResolverReverseResult, ResolverName } from "../types";
 
 function hit(
@@ -46,5 +46,28 @@ describe("joinReverseHits", () => {
     );
     expect(result.name).toBe("foo.eth");
     expect(result.resolver).toBe("ens");
+  });
+});
+
+describe("listReverseHits", () => {
+  it("keeps the same name on different resolvers", () => {
+    expect(
+      listReverseHits(
+        [hit("foo.eth", "ens"), hit("foo.eth", "basenames")],
+        () => "ens"
+      )
+    ).toEqual([
+      { name: "foo.eth", resolver: "ens" },
+      { name: "foo.eth", resolver: "basenames" },
+    ]);
+  });
+
+  it("dedupes identical name and resolver pairs", () => {
+    expect(
+      listReverseHits(
+        [hit("foo.eth", "ens"), hit("foo.eth", "ens")],
+        () => "ens"
+      )
+    ).toEqual([{ name: "foo.eth", resolver: "ens" }]);
   });
 });

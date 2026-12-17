@@ -4,7 +4,9 @@ export type { NameTypecheck } from "./utils/tld";
 export type {
   CheckName,
   ResolvedName,
+  ReverseResolvedHit,
   ReverseResolvedName,
+  ReverseResolveAllOptions,
   ResolverConfig,
   ResolverName,
   RpcUrls,

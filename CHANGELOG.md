@@ -8,6 +8,7 @@ GitHub Releases use the same sections per tag (`vX.Y.Z`).
 ### Added
 
 - CLI (`npx @maskarajr/unrl <name>`): forward resolve, `--reverse`, `--json`, piped `resolveMany`, `--help` / `--version`
+- `UNRL.reverseResolveAll(address)` — every reverse hit across resolvers as `{ name, resolver }[]` (ENS → Base Names → Unstoppable; SNS for Solana). Duplicate `(name, resolver)` pairs are dropped. Empty array on a miss. `reverseResolve` is unchanged (still joins hits).
 
 ## 0.3.0 — 2026-11-29
 
