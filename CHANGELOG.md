@@ -3,7 +3,7 @@
 All notable changes to `@maskarajr/unrl` are listed here.
 GitHub Releases use the same sections per tag (`vX.Y.Z`).
 
-## Unreleased
+## 0.4.0 — 2026-12-17
 
 ### Added
 
